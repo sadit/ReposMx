@@ -22,11 +22,7 @@ struct SearchRequest
     conv::String            # the conversation being followed ("" = a new one)
 end
 
-# Names the query parameters had before the translation: old links and clients keep working. (`vista` is the page
-# parameter that chooses between the two forms of the home page; its value `alternativa` is read by pages.jl.)
-const QUERY_ALIASES = Dict("modo" => "mode", "autor" => "author", "por_documento" => "per_document", "paso" => "step", "vista" => "view")
-
-query_pairs(req::HTTP.Request) = [get(QUERY_ALIASES, k, k) => v for (k, v) in URIs.queryparampairs(URI(req.target))]
+query_pairs(req::HTTP.Request) = [k => v for (k, v) in URIs.queryparampairs(URI(req.target))]
 
 function int_param(v::AbstractString, name, range)
     n = tryparse(Int, strip(v))
@@ -34,7 +30,7 @@ function int_param(v::AbstractString, name, range)
     n
 end
 
-"Reads and validates `q`, `mode`, `repo`, `cti`, `meta`, `author`, `k`, `per_document` and `conv` (the old Spanish names are accepted too); `no_query` admits an empty `q` (for listing)."
+"Reads and validates `q`, `mode`, `repo`, `cti`, `meta`, `author`, `k`, `per_document` and `conv`; `no_query` admits an empty `q` (for listing)."
 function parse_request(req::HTTP.Request, s; k_def::Int=10, no_query::Bool=false)
     q, repo, author, k, pd, conv = "", "", "", k_def, 2, ""
     cti, meta = nothing, ""
@@ -43,7 +39,6 @@ function parse_request(req::HTTP.Request, s; k_def::Int=10, no_query::Bool=false
         if key == "q"
             q = String(strip(v))
         elseif key == "mode"
-            v == "densa" && (v = "dense")                # the old name of the mode
             mode = Symbol(v)
             mode in modes(s.store) || throw(RequestError(t("api.mode_must_be"; list=join(modes(s.store), ", "))))
         elseif key == "repo"

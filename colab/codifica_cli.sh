@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Codifica en Colab, desde la terminal (google-colab-cli), los textos que dejó `reposmx export-units` en
+# Codifica en Colab, desde la terminal (google-colab-cli), los textos que dejó `ReposMx.Dense.export_units()` en
 # data/index/dense/ (docs/plan-rag-web.md, sección 4). Hace falta una sesión ya creada:
 #   colab new -s reposmx --gpu A100            (o G4)
 #   colab/codifica_cli.sh valida    hace data/index/dense/validacion.jsonl con Ollama local (una vez)

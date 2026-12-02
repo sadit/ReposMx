@@ -27,7 +27,7 @@ const COLLECTIONS_LOCK = ReentrantLock()
 
 function collections_toml()
     file = ui_dir("collections.toml")
-    lock(() -> get!(() -> TOML.parsefile(file), COLLECTION_NAMES, (UI_ROOT[], LANG[])), COLLECTIONS_LOCK)
+    lock(() -> get!(() -> TOML.parsefile(file), COLLECTION_NAMES, (dirname(ui_dir()), ui_lang())), COLLECTIONS_LOCK)
 end
 
 display_name(table::AbstractString, key::AbstractString) = String(get(get(collections_toml(), table, Dict{String,Any}()), String(key), key))
@@ -82,7 +82,7 @@ opened here and not in the first query that asks for them. `report` receives the
 function open_store(; data_dir::AbstractString, index_dir::AbstractString, encoder::Dense.QueryEncoder, metadisciplines_dir::AbstractString="", report=println)
     secs = @elapsed begin
         engine = Search.SearchEngine(; index_dir, data_dir)
-        engine.docs === nothing && error("no document index in $index_dir (reposmx index)")
+        engine.docs === nothing && error("no document index in $index_dir (ReposMx.build_search_index())")
         Search.ensure_authors_loaded!(engine)
         Search.ensure_docs_refs_loaded!(engine)
     end

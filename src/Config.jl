@@ -56,8 +56,8 @@ const DEFAULT_CATALOGS_DIR = let
 end
 
 const DEFAULT_REPOS_JSON = let
-    if haskey(ENV, "REPOSMX_CONFIG") && !isempty(ENV["REPOSMX_CONFIG"])
-        abspath(ENV["REPOSMX_CONFIG"])
+    if haskey(ENV, "REPOSMX_REPOS_FILE") && !isempty(ENV["REPOSMX_REPOS_FILE"])
+        abspath(ENV["REPOSMX_REPOS_FILE"])
     else
         pkg = pkgdir(@__MODULE__)
         if pkg !== nothing && isfile(joinpath(pkg, "repos.json"))

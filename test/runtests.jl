@@ -234,7 +234,7 @@ using JSON3
         @test Corpus.cti_codes("info:eu-repo/classification/cti/12 ; Biología ; info:eu-repo/classification/cti/12") == ["12"]
 
         # parse_keywords: segment splitting and per-scheme handling. cti resolution here uses the
-        # real catalogs fetched via `reposmx fetch-catalogs` into DEFAULT_CATALOGS_DIR -- real
+        # real catalogs fetched via `fetch_cti_catalogs()` into DEFAULT_CATALOGS_DIR -- real
         # examples pulled straight from data/repos/*/corpus.jsonl during this exploration.
         @test Corpus.parse_keywords("") == String[]
 

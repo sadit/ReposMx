@@ -5,7 +5,7 @@ a real (multi-repo) local rebuild to produce labeled pairs for validating a cand
 metric before it's ever considered for production.
 
 Usage: `julia --project=. experiments/author_matching/mine_ground_truth.jl` from the repo root,
-after a normal `reposmx build-corpus`/harvest for the repos listed in `REPOS` below. Writes
+after a normal `build_all_corpus()`/harvest for the repos listed in `REPOS` below. Writes
 `mined_trivial_good.txt`, `mined_hard_good.txt`, `mined_bad_v2.txt` next to this file (`" ||| "`-
 separated raw name pairs, one per line) — these are gitignored (regenerate, don't commit; they're
 derived data tied to whatever repos happen to be harvested locally, same reasoning as `data/`).

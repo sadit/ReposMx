@@ -176,7 +176,7 @@ function query_index(
             "total_hits" => 0,
             "hits" => [],
             "wiki_concept" => nothing,
-            "error" => "Search index not loaded. Run `reposmx prepare-index` first."
+            "error" => "Search index not loaded. Run `ReposMx.build_search_index()` first."
         )
     end
 
@@ -595,7 +595,7 @@ end
 Retrieves coauthors and collaboration frequencies from RocksDB, aggregated across every raw name
 variant in the resolved author's consolidated group. `coauth:` edges are keyed by raw author id
 (see `AuthorConsolidation`), so each id is resolved back to its raw profile's display name here —
-callers (the TUI) get names, not ids, in this list.
+callers get names, not ids, in this list.
 """
 function get_coauthors(engine::SearchEngine, author_name_or_norm::AbstractString; limit::Int=50)
     engine.db === nothing && return Pair{String, Int}[]
@@ -781,7 +781,7 @@ function get_detailed_statistics(engine::SearchEngine; repo::Union{AbstractStrin
     # reads all of its items, so there is no fallback that computes them here.
     persisted = get_stats(engine.db, clean_repo === nothing ? "global" : "repo:$clean_repo")
     persisted === nothing && return Dict("error" => clean_repo === nothing ?
-        "No hay estadísticas precalculadas. Corre 'reposmx index'." :
+        "No hay estadísticas precalculadas. Corre 'ReposMx.build_search_index()'." :
         "No se encontraron documentos para el repositorio '$repo'")
     engine.stats_cache[clean_repo] = persisted
     return persisted

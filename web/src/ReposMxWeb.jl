@@ -3,9 +3,9 @@ Search demo of ReposMx (docs/plan-rag-web.md, phase 2): a single Julia process w
 queries encoded by Ollama, the answer written by a model (the Qwen API of the RAG Ambiental) and Oxygen for the two
 faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) with another corpus:
 
-- `i18n.jl`: everything the visitor reads and every instruction sent to the model, per language (`ui/<lang>/`).
-- `project.jl`: what is particular to ReposMx (`rag.toml`): its settings, the names its data uses (the data handler) and
-  the limits per user, session and service.
+- RAGKit (`~/Projects/RAGKit`): what every RAG demo shares: everything the visitor reads and every instruction sent to
+  the model, per language (`ui/<lang>/`), the project file (`rag.toml`: the data's names, the disclaimer, the limits).
+- `project.jl`: what is particular to ReposMx in `rag.toml`: its settings and the mapping of its data to the code's names.
 - `corpus_store.jl`: opens the index and searches documents, authors and references; it knows nothing of HTTP.
 - `generator.jl`: the answer written with the fragments found.
 - `conversation.jl`: the conversations (steps of question, search and answer).
@@ -18,10 +18,10 @@ the files of our copy: it cites the sources with their metadata and the link to 
 module ReposMxWeb
 
 using ReposMx, SimilaritySearchEngine, JSON, HTTP, URIs, SHA, Dates, Unicode
+using RAGKit
 import Oxygen
 import TOML
 
-include("i18n.jl")
 include("project.jl")
 include("corpus_store.jl")
 include("generator.jl")
@@ -39,25 +39,14 @@ struct Service
 end
 const SERVICE = Ref{Service}()
 
-__init__() = load_project!()          # the settings and data names are needed by anything that opens the store
+function __init__()
+    RAGKit.setup!("REPOSMX"; ui_root=joinpath(dirname(@__DIR__), "ui"), config=joinpath(dirname(@__DIR__), "rag.toml"))
+    on_project_load(load_settings!)
+    load_project!()                  # the settings and data names are needed by anything that opens the store
+end
 
 include("api.jl")
 include("pages.jl")
-
-# The old (Spanish) routes keep answering: a 308 to the new one, with a relative `Location` (the new names live in
-# the same folder as the old ones) and the same query string.
-const OLD_ROUTES = ["/buscar" => "search", "/autores" => "authors", "/referencias" => "references", "/lista" => "list",
-                    "/alternativa" => "alternative", "/mapa" => "map", "/redaccion" => "answer-stream",
-                    "/api/buscar" => "search", "/api/responder" => "answer", "/api/conversacion" => "conversation",
-                    "/api/autores" => "authors", "/api/referencias" => "references", "/api/colecciones" => "collections",
-                    "/api/metadisciplinas" => "metadisciplines", "/api/salud" => "health"]
-# the old static files, in their new places (the vendor libraries moved into a folder)
-const OLD_STATIC = Dict("htmx.min.js" => "vendor/htmx.min.js", "alpine.min.js" => "vendor/alpine.min.js", "d3.min.js" => "vendor/d3.min.js",
-                        "estilo.css" => "style.css", "grafo.js" => "graph.js", "mapa.js" => "map.js", "redaccion.js" => "answer.js",
-                        "selector.js" => "selector.js")
-
-query_suffix(req::HTTP.Request) = (q = URI(req.target).query; isempty(q) ? "" : "?" * q)
-redirect(location::AbstractString) = HTTP.Response(308, ["Location" => location])
 
 function routes(static_dir::AbstractString)
     Oxygen.get(guarded(api_search), "/api/search")
@@ -77,13 +66,6 @@ function routes(static_dir::AbstractString)
     Oxygen.get(guarded(page_references, fail_html), "/references")
     Oxygen.stream(answer_stream, "/answer-stream")
     Oxygen.staticfiles(static_dir, "static"; headers=["Cache-Control" => "public, max-age=31536000, immutable"])
-    # the old names
-    for (old, new) in OLD_ROUTES
-        Oxygen.get(req -> redirect(new * query_suffix(req)), old)
-    end
-    Oxygen.get("/estaticos/{file}") do req::HTTP.Request, file::String
-        redirect("../static/" * get(OLD_STATIC, file, file) * query_suffix(req))
-    end
 end
 
 "Fingerprint of every file under `dir`, by its path relative to it (with `/`: \"vendor/htmx.min.js\")."
@@ -99,7 +81,7 @@ end
 """
     main()
 
-The project's particulars (settings, the data's names, limits) are in `web/rag.toml` (another file: `REPOSMX_RAG_CONFIG`); the
+The project's particulars (settings, the data's names, limits) are in `web/rag.toml` (another file: `REPOSMX_CONFIG`); the
 environment variables below that set a limit override the file.
 
 Configuration by environment variables: `REPOSMX_LANG` (the language of the UI, `web/ui/<lang>/`; `es`),
@@ -123,18 +105,18 @@ function main()
     load_ui!()                                   # before anything that uses strings
     check_strings(@__DIR__)
     load_project!()                              # again: the environment may have changed since the module loaded
-    check_data_names(@__DIR__)
-    limits = LIMITS[]
+    check_data_names(@__DIR__; required=required_data_keys(), patterns=DATA_PATTERNS)
+    lim = limits()
     root = get(ENV, "REPOSMX_ROOT", dirname(dirname(@__DIR__)))
     port = parse(Int, get(ENV, "REPOSMX_PORT", "8790"))
     prefix = String(rstrip(get(ENV, "REPOSMX_PREFIX", "/reposmx"), '/'))
     (isempty(prefix) || startswith(prefix, "/")) || error("REPOSMX_PREFIX must start with /")
     static_dir = common_dir()
-    println("ReposMxWeb on Julia ", VERSION, " with ", Threads.nthreads(), " threads, language ", LANG[])
-    println("project: ", project_name(), " (", PROJECT_FILE[], "); users ",
-            limits.users_enabled ? "on" : "off (the limits of [users] are not enforced yet)")
+    println("ReposMxWeb on Julia ", VERSION, " with ", Threads.nthreads(), " threads, language ", ui_lang())
+    println("project: ", project_name(), " (", project_file(), "); users ",
+            lim.users_enabled ? "on" : "off (the limits of [users] are not enforced yet)")
 
-    steps = limits.max_steps
+    steps = lim.max_steps
     conversations = Conversations(; max_steps=steps)
 
     generator = nothing
@@ -145,8 +127,8 @@ function main()
         extra = Dict{String,Any}(String(k) => v for (k, v) in JSON.parse(extra))
         generator = Generator(gen_api, gen_model; api=:openai, name=get(ENV, "REPOSMX_GENERATOR_NAME", gen_model),
                               key=strip(get(ENV, "REPOSMX_GENERATOR_KEY", "")), extra,
-                              fragments=limits.fragments, max_queue=limits.answer_queue,
-                              suggestions=limits.suggestions, concurrent=limits.writers, max_silence=120)
+                              fragments=lim.fragments, max_queue=lim.answer_queue,
+                              suggestions=lim.suggestions, concurrent=lim.writers, max_silence=120)
         try
             secs = @elapsed probe_generator(generator)
             println("generator: ", generator.model, " at ", generator.url, ", reads ", generator.fragments, " fragments, ", generator.concurrent,
@@ -167,7 +149,7 @@ function main()
                                        metadisciplines_dir=joinpath(root, data_name("folders.metadisciplines")))
     println("corpus opened in ", round(secs; digits=1), " s")
 
-    SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(limits.concurrent_searches),
+    SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(lim.concurrent_searches),
                         get(ENV, "REPOSMX_SHOW_TEXT", "0") == "1", static_versions(static_dir), now())
     routes(static_dir)
     # As soon as it listens, one request to each route: the compilation is paid here and not at the first visit. It
@@ -189,7 +171,6 @@ function main()
             get_status("/"); get_status("/api/collections"); get_status("/alternative"); get_status("/map"); get_status("/api/metadisciplines")
             get_status("/authors?q=$warmup_author"); get_status("/api/authors?q=$warmup_author&k=3")
             get_status("/references?q=$warmup_references"); get_status("/api/references?q=$warmup_references&k=3")
-            get_status("/api/buscar?q=$warmup&k=3")                          # an old route: compiles the redirect
             for m in modes(store)
                 get_status("/api/search?q=$warmup&k=3&mode=$m")
                 get_status("/search?q=$warmup&k=3&mode=$m"; h=["HX-Request" => "true"])

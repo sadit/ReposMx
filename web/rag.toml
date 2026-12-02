@@ -1,10 +1,10 @@
 # What is particular to ReposMx (the data handler, as in RAG-Ambiental's system/web/rag.toml): its settings, how its data
 # names things and the limits per user, session and service. The code asks for everything by its own (English) names and
-# only src/project.jl reads this file. The data keeps the language of its source: the names on the right side of the
+# only RAGKit and src/project.jl read this file. The data keeps the language of its source: the names on the right side of the
 # [data.*] tables are those of the files, of the engine and of the records, and they are never translated.
 #
 # Precedence for the limits: an environment variable (the ones serve.sh and generator.env set) > this file.
-# Another file: REPOSMX_RAG_CONFIG=/path/to/rag.toml.
+# Another file: REPOSMX_CONFIG=/path/to/rag.toml.
 
 [project]
 name = "ReposMx"

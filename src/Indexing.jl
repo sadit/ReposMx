@@ -276,7 +276,7 @@ same documents as `index` (`_collect_documents`'s filter: an id and something to
 function reindex_references(; data_dir=DEFAULT_DATA_DIR,
                             repos::Union{Vector{String}, Nothing}=nothing)
     db_path = joinpath(data_dir, "rocksdb")
-    isdir(db_path) || error("No hay base de datos en '$db_path'. Corre 'reposmx index' primero.")
+    isdir(db_path) || error("No hay base de datos en '$db_path'. Corre 'build_search_index()' primero.")
     target_repos = repos !== nothing ? repos : list_repo_names(; data_dir)
     db = open_database(db_path; create_if_missing=false)
     rdb = rocksdb_handle(db)
@@ -347,7 +347,7 @@ function _consolidated_profiles!(db::Database, rdb, authors_data, raw_id_of::Abs
     if reuse_authors
         consolidated = load_all(index_dir)
         isempty(consolidated) && error("no hay perfiles consolidados en '$index_dir' para reutilizar; " *
-                                       "corre 'reposmx index' sin --reuse-authors")
+                                       "corre 'build_search_index()' sin reuse_authors=true")
         println("Reusing $(length(consolidated)) consolidated author profiles from $index_dir"); flush(stdout)
     else
         println("Clustering raw author profiles into consolidated profiles..."); flush(stdout)
@@ -423,8 +423,8 @@ function rebuild_authors_index(;
 )
     profile_path = joinpath(index_dir, "profile")
     isdir(profile_path) ||
-        error("No hay un perfil de texto guardado en '$profile_path'. Corre 'reposmx prepare-index' " *
-              "al menos una vez antes de usar 'reposmx consolidate-authors'.")
+        error("No hay un perfil de texto guardado en '$profile_path'. Corre 'build_all_corpus()' y " *
+              "'build_search_index()' al menos una vez antes de usar 'rebuild_authors_index()'.")
     profile = load_profile(profile_path)
 
     all_docs, _, _, _ = _collect_documents(; data_dir, repos, max_docs)

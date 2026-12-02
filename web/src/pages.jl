@@ -85,8 +85,8 @@ end
 # selector, and the alternative interface (`/alternative`), the traditional one, with the drop-down lists and the
 # search inside an author's output.
 home_path(s, view::Symbol) = view == :alternative ? "$(s.prefix)/alternative" : "$(s.prefix)/"
-# the parameter is `view` (the old `vista` is mapped by `query_pairs`); its value is `alternative` or, in old links, `alternativa`
-view_of(req::HTTP.Request) = any(((k, v),) -> k == "view" && (v == "alternative" || v == "alternativa"), query_pairs(req)) ? :alternative : :home
+# the parameter is `view`; its value is `alternative` (anything else is the home form)
+view_of(req::HTTP.Request) = any(((k, v),) -> k == "view" && v == "alternative", query_pairs(req)) ? :alternative : :home
 
 "The dot with the color of a metadiscipline (experiments/rag_web/colorea_metadisciplinas.py)."
 function color_dot(s, m; size="size-2.5")
@@ -246,7 +246,7 @@ function page(s, current::Symbol, title::AbstractString, body::AbstractString; h
               scripts::Vector{String}=String[], width::String="max-w-3xl")
     """
     <!doctype html>
-    <html lang="$(LANG[])" data-theme="$DEFAULT_THEME" data-theme-default="$DEFAULT_THEME">
+    <html lang="$(ui_lang())" data-theme="$DEFAULT_THEME" data-theme-default="$DEFAULT_THEME">
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">

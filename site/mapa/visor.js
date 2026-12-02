@@ -1,6 +1,6 @@
 // El mapa de las meta-disciplinas del sitio (mapa.qmd): el grafo de mapa/grafo.json (copia de metadisciplinas/
-// grafo.json, sitio/genera.py) con una simulación de fuerzas de D3, dibujado en canvas. Es el de web/estaticos/
-// mapa.js, sin la búsqueda (el sitio no liga al demo). Cada nodo lleva el color falso de su centro proyectado a 3D
+// grafo.json, sitio/genera.py) con una simulación de fuerzas de D3, dibujado en canvas. Es el de web/ui/common/
+// map.js, sin la búsqueda (el sitio no liga al demo). Cada nodo lleva el color falso de su centro proyectado a 3D
 // (RGB) y se siembra en el plano de las dos primeras componentes (`color` y `plano`,
 // experiments/rag_web/colorea_metadisciplinas.py); el resto de los colores sale del tema de Quarto.
 (() => {

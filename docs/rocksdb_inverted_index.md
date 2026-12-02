@@ -95,19 +95,19 @@ de `Indexing.jl`.
 
 ## Construcción
 
-- `reposmx index` (`Indexing.build_search_index`) construye los cuatro proyectos en
+- `build_search_index()` (`Indexing.build_search_index`) construye los cuatro proyectos en
   `data/index/engine.building` y el RocksDB en `data/repos/rocksdb.building`. Al terminar, cada
   uno reemplaza al anterior. Una falla deja el índice y la base anteriores.
 - Construir desde cero corrige dos defectos de la construcción anterior. Los conteos de
   coautoría ya no se suman a los de la construcción previa. Un documento que sale del corpus ya no
   deja claves.
-- `reposmx index --reuse-authors` lee los perfiles consolidados que ya existen en
+- `build_search_index(reuse_authors=true)` lee los perfiles consolidados que ya existen en
   `data/index/authors_consolidated` en lugar de agrupar otra vez los perfiles crudos. La
   agrupación tardó 2.2 horas el 2026-10-26. Esto es válido mientras el corpus no cambie, porque
   los perfiles nombran a los autores crudos por sus ids, y los ids dependen de todos los nombres.
-- `reposmx consolidate-authors` (`Indexing.rebuild_authors_index`) agrupa otra vez los autores y
+- `rebuild_authors_index()` (`Indexing`) agrupa otra vez los autores y
   reconstruye solo `authors_name` y `authors_profile`, en `data/index/engine.authors`.
-- `reposmx reindex-refs` (`Indexing.reindex_references`) reescribe en la base que ya existe las
+- `reindex_references()` (`Indexing`) reescribe en la base que ya existe las
   claves de referencias (`ref:`, `doc_refs:` y `cited_auth:`), sin tocar lo demás. Antes borra las
   `cited_auth:` de los repositorios que reescribe. `docs_refs` no cambia: indexa el texto de las
   citas.

@@ -16,7 +16,7 @@ Está escrito en [Julia](https://julialang.org/) sobre
 [`RocksDB.jl`](https://github.com/JuliaDB/RocksDB.jl.git), pensado para correr localmente sin
 depender de servicios externos. Los cuatro índices de texto son proyectos de
 `SimilaritySearchEngine.jl`, que no está en el registro General: `Project.toml` lo toma de
-`../../Research/SimilaritySearchEngine.jl` (sección `[sources]`).
+GitHub (sección `[sources]`).
 
 > **Sobre los datos:** este repositorio contiene únicamente el código. El corpus cosechado y los
 > índices generados **no** se distribuyen aquí — se publicarán más adelante como artefactos
@@ -42,8 +42,7 @@ depender de servicios externos. Los cuatro índices de texto son proyectos de
   repositorio). El filtro por repositorio busca solo en la partición de ese repositorio. Los
   filtros por tipo, palabra clave y rango de años se aplican sobre los candidatos que recupera
   BM25.
-- **Tres formas de usarlo**: shell interactiva en terminal, servidor web con API REST, o como
-  librería de Julia.
+- **Dos formas de usarlo**: servidor web con API REST (y el demo de `web/`), o como librería de Julia.
 
 ---
 
@@ -62,24 +61,11 @@ cd ReposMx
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
 ```
 
-### Como aplicación de Julia (recomendado)
-
-ReposMx está empaquetado como una [Julia App](https://pkgdocs.julialang.org/v1/apps/), lo que te
-da un comando `reposmx` instalado en tu `PATH`:
-
-```bash
-julia -e 'using Pkg; Pkg.Apps.develop(path=".")'
-```
-
-Asegúrate de que `~/.julia/bin` esté en tu `PATH`:
-
-```bash
-export PATH="$HOME/.julia/bin:$PATH"
-```
-
-A partir de aquí puedes invocar `reposmx` desde cualquier directorio. Si prefieres no instalarlo
-globalmente, cualquier comando de este README funciona igual anteponiendo
-`julia --project=. -m ReposMx` en lugar de `reposmx`.
+ReposMx es una librería de Julia: ya no tiene línea de comandos ni shell interactiva (se quitaron el
+2026-12-02; los pasos se corren con una llamada de Julia, abajo). Todos los ejemplos usan
+`julia --project=. -e '...'` desde la raíz del repositorio; los datos van a `data/` (o a las carpetas de
+`REPOSMX_DATA_DIR`, `REPOSMX_INDEX_DIR`, `REPOSMX_CATALOGS_DIR`; el catálogo `repos.json` puede ser otro con
+`REPOSMX_REPOS_FILE`, y los ajustes de autores otro con `REPOSMX_AUTHOR_OVERRIDES`).
 
 ---
 
@@ -88,81 +74,56 @@ globalmente, cualquier comando de este README funciona igual anteponiendo
 ### 1. Preparar los datos
 
 El ciclo de vida completo, repositorio por repositorio (usa las claves de `repos.json`, por
-ejemplo `cimat`, `cicese`, `unam-iztacala`):
+ejemplo `cimat`, `cicese`, `unam-iztacala`). Sin `repos`, cada paso opera sobre todo el catálogo.
+Las llamadas que reemplazan a los antiguos subcomandos:
 
-```bash
-# Cosecha metadatos + descarga PDFs + extrae texto
-reposmx update-db cimat cicese
-
-# Construye el corpus estructurado, los índices de búsqueda y la base de datos embebida
-# (RocksDB) con autores, citas y tópicos
-reposmx prepare-index cimat cicese
-
-# Tubería equivalente a update-db + prepare-index en un solo paso
-reposmx update-all cimat cicese
-```
-
-Sin argumentos de repositorio, estos comandos operan sobre todo el catálogo en `repos.json`.
-También existen los pasos individuales por si necesitas re-ejecutar solo uno:
-`harvest`, `download`, `parse`, `build-corpus`, `index`.
-
-### 2. Consultar el estado
-
-```bash
-reposmx status        # cobertura por repositorio: registros cosechados, PDFs, documentos en corpus
-reposmx info           # estadísticas globales del corpus
-reposmx info cimat     # estadísticas de un repositorio específico
-```
-
-### 3. Buscar
-
-Búsqueda directa desde terminal:
-
-```bash
-reposmx search "redes neuronales" --top 10
-```
-
-O el modo interactivo, que mantiene los índices en memoria para respuestas instantáneas:
-
-```bash
-reposmx
-# equivalente: reposmx shell
-```
-
-Dentro de la shell:
-
-Los comandos van tipo shell: `/comando <argumento> [--flags]`, con los flags después del argumento
-principal en cualquier orden (ej. `/author garcia --top 5 --repo cimat`). No hay números de
-resultado ni contexto de sesión: cada tarjeta muestra su identificador (🆔 ID de autor, o
-`repo:doc_id` para documentos) — cópialo y pégalo como argumento del siguiente comando. Un comando
-no reconocido no se interpreta como búsqueda — indica el error y sugiere `/? `.
-
-| Comando | Qué hace |
+| Antes | Ahora (`julia --project=. -e 'using ReposMx; …'`) |
 | :--- | :--- |
-| `/search <consulta> [--top N] [--repo] [--type] [--tag] [--wiki\|--no-wiki]` | Busca en títulos, palabras clave, resúmenes y conclusiones; cada resultado muestra su `repo:doc_id`. |
-| `/doc <repo:doc_id>` | Abre la ficha completa de un documento. |
-| `/doc-refs <repo:doc_id>` (alias `/refs`) | Bibliografía citada por el documento indicado. |
-| `/doc-similar-refs <repo:doc_id> [--top N]` (alias `/sim-refs`) | Documentos con bibliografía afín al documento indicado. |
-| `/doc-search <repo:doc_id> <consulta> [--top N]` | Busca por párrafos dentro del documento indicado. |
-| `/author <nombre> [--top N] [--repo]` | Busca perfiles de investigadores; cada resultado muestra su ID corto. |
-| `/author-docs <ID> [--top N]` | Publicaciones de un autor. |
-| `/author-coauth <ID> [--top N]` | Red de coautoría de un autor. |
-| `/author-similar <ID> [--top N] [--repo]` (alias `/sim-authors`) | Autores afines por acoplamiento bibliográfico y perfil temático. |
-| `/topic <tema> [--top N] [--repo]` | Documentos y autores asociados a un tópico. |
-| `/status`, `/repos` | Repositorios institucionales indexados. |
-| `/info [repo]` | Estadísticas del repositorio o del acervo global. |
-| `-h` / `--help` | Después de cualquier comando, muestra su ayuda en vez de ejecutarlo. |
-| `/? [comando]` | Ayuda general o de un comando específico. |
-| `/exit` | Salir. |
+| `fetch-catalogs` | `fetch_cti_catalogs()` (una vez) |
+| `harvest [repos]` | `harvest_all(repos=["cimat"])` (incremental) |
+| `download [repos]` | `download_all_files(repos=["cimat"])` |
+| `parse [repos]` | `parse_all_documents(repos=["cimat"])` |
+| `build-corpus [repos]` | `build_all_corpus(repos=["cimat"])` |
+| `index [repos] [--reuse-authors]` | `build_search_index(repos=["cimat"], reuse_authors=true)` |
+| `consolidate-authors [repos]` | `rebuild_authors_index(repos=["cimat"])` (tras editar `author_overrides.toml`) |
+| `reindex-refs [repos]` | `reindex_references(repos=["cimat"])` |
+| `export-units [repos] [--force]` | `ReposMx.Dense.export_units(repos=["cimat"], force=true)` (devuelve el resumen) |
+| `update-db` | `harvest_all(); download_all_files(); parse_all_documents()` |
+| `prepare-index` | `build_all_corpus(); build_search_index()` |
+| `update-all` | los dos anteriores, en ese orden |
+| `serve --port N` | `start_server(port=8000)` |
+| `status` | `ReposMx.Storage.get_repo_stats()` (cobertura por repositorio) |
 
-### 4. Servidor web y API
+Por ejemplo, una actualización completa de dos repositorios:
 
 ```bash
-reposmx serve --port 8000
+julia --project=. -t auto -e 'using ReposMx; r = ["cimat", "cicese"];
+  harvest_all(repos=r); download_all_files(repos=r); parse_all_documents(repos=r);
+  build_all_corpus(repos=r); build_search_index(repos=r)'
+```
+
+### 2. Consultar el estado y buscar
+
+```julia
+using ReposMx
+ReposMx.Storage.get_repo_stats()               # cobertura por repositorio: registros, PDFs, documentos en corpus
+
+engine = SearchEngine()                        # abre los índices en memoria
+get_detailed_statistics(engine)                # estadísticas globales (repo="cimat" para uno)
+res = query_index(engine, "redes neuronales"; top=10, include_wiki=true)
+search_authors(engine, "garcia")
+close(engine)
+```
+
+### 3. Servidor web y API
+
+```bash
+julia --project=. -t auto -e 'using ReposMx; start_server(port=8000)'
 ```
 
 Abre `http://localhost:8000` para la interfaz web (búsqueda, autores, citas, estadísticas y una
-consola en el navegador que replica los comandos de la shell).
+consola en el navegador que replica los comandos de la antigua shell). El demo actual, con búsqueda
+densa y respuestas redactadas, es el de `web/` (`web/serve.sh`; ver `docs/plan-rag-web.md`).
 
 Endpoints principales del API REST:
 
@@ -178,7 +139,7 @@ GET /api/info?repo=...
 GET /api/stats
 ```
 
-### 5. Como librería de Julia
+### 4. Como librería de Julia
 
 ```julia
 using ReposMx
@@ -199,7 +160,6 @@ close_database(db)
 
 ```
 ReposMx/
-├── bin/                 # Ejecutables reposmx / reposmx-server
 ├── src/
 │   ├── ReposMx.jl        # Módulo raíz
 │   ├── Config.jl         # Rutas y catálogo de repositorios
@@ -213,9 +173,8 @@ ReposMx/
 │   ├── DB.jl              # Persistencia embebida (RocksDB)
 │   ├── Search.jl          # Motor de búsqueda
 │   ├── Wikipedia.jl       # Tarjetas de contexto (ES/EN)
-│   ├── TUI.jl             # Shell interactiva
-│   ├── Server.jl          # Servidor HTTP y API
-│   └── CLI.jl             # Despachador de subcomandos
+│   └── Server.jl          # Servidor HTTP y API
+├── web/                  # El demo (ReposMxWeb): búsqueda densa y respuestas redactadas
 ├── assets/               # Frontend de la interfaz web
 ├── repos.json             # Catálogo de repositorios institucionales (OAI-PMH endpoints)
 └── data/                  # Corpus e índices generados localmente (no se distribuye en git)

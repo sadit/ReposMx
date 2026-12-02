@@ -3,6 +3,8 @@ name: julia-app-compile-latency
 description: Diagnóstico y arreglo de arranque lento en CLIs/apps de Julia (julia -m Module, Pkg.Apps, @main) — separar los tres costos (precompilación de paquetes en cada arranque, carga de paquetes, compilación de métodos), compilación anticipada de ramas nunca ejecutadas, deserialización genérica (JLD2), manifiestos de app que quedan obsoletos con dependencias dev, dependencias pesadas que casi ningún comando usa (carga bajo demanda con Base.require + invokelatest, y su trampa de world age en los valores devueltos), y las herramientas (--trace-compile + --trace-compile-timing, Base.invokelatest, despacho por Dict, PrecompileTools, juliac/--trim) para diagnosticarlo y evitarlo. Úsala para cualquier app/CLI de Julia con arranque lento, no solo este repo.
 ---
 
+> Nota (2026-12-02): la línea de comandos y la TUI de ReposMx, el ejemplo del que salió este skill, se borraron (el usuario ya no mantiene una CLI ahí). Las lecciones siguen valiendo; los archivos que se nombran aquí ya no existen en ese repositorio.
+
 # Latencia de arranque en apps/CLIs de Julia
 
 Destilado de tres casos reales medidos: `reposmx --help` tardaba ~40s en imprimir texto estático

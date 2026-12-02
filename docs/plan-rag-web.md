@@ -6,12 +6,14 @@ empezó (sección 6).
 
 > **2026-12-01: el demo pasó a inglés.** El código de `web/` (archivos, funciones, rutas, parámetros, campos de la
 > API y variables `REPOSMX_*`) está en inglés, como el de RAG-Ambiental, del que se copió; lo que lee el visitante y
-> las instrucciones del modelo están en `web/ui/es/` (`src/i18n.jl` las carga; `REPOSMX_LANG`), y el estilo y el
+> las instrucciones del modelo están en `web/ui/es/` (RAGKit las carga; `REPOSMX_LANG`), y el estilo y el
 > JS en `web/ui/common/` (`/static`). Se arranca con `web/serve.sh`; la llave del modelo va en
-> `data/web/generator.env` (lee también el viejo `generador.env`). Las rutas viejas (`/buscar`, `/autores`,
-> `/referencias`, `/lista`, `/alternativa`, `/mapa`, `/api/buscar`…) redirigen con 308 a las nuevas (`/search`,
-> `/authors`, `/references`, `/list`, `/alternative`, `/map`, `/api/search`…), y los parámetros viejos (`modo`,
-> `autor`, `vista`, `por_documento`) se siguen aceptando. Las carpetas `sitio/` y `metadisciplinas/` se llaman
+> `data/web/generator.env`. Desde el 2026-12-02 ya no hay nombres viejos: se quitaron las rutas que respondían 308
+> (`/buscar`, `/autores`, `/referencias`, `/lista`, `/alternativa`, `/mapa`, `/api/buscar`…; las vigentes son `/search`,
+> `/authors`, `/references`, `/list`, `/alternative`, `/map`, `/api/search`…), los parámetros viejos (`modo`, `autor`,
+> `vista`, `por_documento`, `paso`) y las variables de entorno viejas (`REPOSMX_PUERTO`, `JULIA_CANAL`,
+> `REPOSMX_HILOS`, `REPOSMX_GENERADOR_*`). Y se quitó la línea de comandos del núcleo (`reposmx …`, la shell): los pasos
+> son llamadas de Julia (README). Las carpetas `sitio/` y `metadisciplinas/` se llaman
 > `site/` y `metadisciplines/`. Lo que sigue en este documento usa los nombres de antes.
 
 ## Objetivo
@@ -35,7 +37,7 @@ Un demo web de ReposMx con la misma funcionalidad que el demo del RAG ambiental
 | Perfiles | `colecciones` y `benchmark`, para no mezclar colecciones que repiten documentos | aquí la separación es por tipo de cosa: documentos, autores, citas |
 | Consultas densas | Ollama `qwen3-embedding:0.6b-fp16` con la instrucción de consulta antepuesta a mano (`src/ollama.jl`); al arrancar comprueba que reproduce los vectores guardados (coseno mínimo > 0.999) y compara el índice con la búsqueda exacta (`comprueba` en `src/acervo.jl`) | Ollama con una instrucción para el dominio académico, **sin comprobación al arrancar** (decisión 7): Colab se compara una vez con Ollama antes de codificar, y el índice con la exacta en la evaluación |
 | Generador | API compatible con OpenAI en flujo (`src/generador.jl`): Qwen Cloud, plan Lite, `qwen3.6-flash`. Configuración en `datos/web/generador.env` (fuera de git). Lee los 6 primeros fragmentos, cita con `[id]` y los fragmentos van como `<fragmento id="N">`. Si la API está saturada, reintenta. Respaldo local: Ollama `qwen3:4b-instruct` | reutilizable casi tal cual; sólo cambia el prompt de sistema |
-| Conversación | pasos con su búsqueda, su respuesta y sus fuentes; citas numeradas de corrido; preguntas para seguir tras la marca `<preguntas>` (`src/conversacion.jl`, `estaticos/redaccion.js`) | reutilizable |
+| Conversación | pasos con su búsqueda, su respuesta y sus fuentes; citas numeradas de corrido; preguntas para seguir tras la marca `<preguntas>` (`web/src/conversation.jl`, `web/ui/common/answer.js`) | reutilizable |
 | Sesiones de ejemplo | RocksDB del demo, guardadas a mano con `guarda.sh` | reutilizable |
 | Dos caras | JSON (`src/api.jl`) y HTML (`src/paginas.jl`, htmx + Alpine + Tailwind) sobre las mismas funciones (`src/acervo.jl`) | igual |
 | Codificación masiva | `emb/codifica_v2_cli.sh` (`sube`, `corre`, `baja`) con `emb/codifica_v2_colab.py`: sentence-transformers fp16, lotes por presupuesto de tokens, valida contra vectores locales antes de codificar, vectores fp16 sin normalizar en parquet | reutilizable cambiando las entradas |
@@ -170,7 +172,7 @@ y se buscan con BM25.
   Un encabezado vale sólo si lo sigue prosa (así no cuentan los del índice). Medido en 3,000
   documentos (`experiments/rag_web/mide_secciones.jl`): introducción en 61 %, conclusiones en 57 %,
   bibliografía en 60 %, ninguno de resumen, introducción ni conclusiones en 25 %.
-- **Exportación** (`reposmx export-units`, `src/Dense.jl`, 2026-11-26): 829,090 unidades (457,219
+- **Exportación** (`ReposMx.Dense.export_units`, `src/Dense.jl`, 2026-11-26; antes, `reposmx export-units`): 829,090 unidades (457,219
   fichas, 205,047 de inicio y 166,824 de final), 729,103 textos distintos, 981 millones de
   caracteres, en 37 lotes en `data/index/dense/`.
 - **Codificación** (`colab/codifica_cli.sh` y `colab/codifica_colab.py`, la receta del RAG
@@ -258,7 +260,7 @@ secciones 2.13 y 2.14 del RAG ambiental:
     lo describe y dice si es temático. Quedan 113 (se quitan los no temáticos y los de < 200 documentos). Cada
     documento de texto va al centro más cercano por su ficha, y al segundo si está a menos de 0.01 (18 % en dos).
     El denso tiene el seguidor `metadisciplina` (`Dense.METADISCIPLINE_FOLLOWER`); la web lo filtra (lista con
-    filtro en Documentos) y tiene `/mapa`: el grafo (3 vecinos por centro y 3 pares con más documentos
+    filtro en Documentos) y tiene `/map`: el grafo (3 vecinos por centro y 3 pares con más documentos
     compartidos por nodo; 287 aristas) en canvas con D3, para navegar y buscar dentro de una meta-disciplina.
     Los nombres cambian de una corrida a otra (k-means y el modelo), así que la del 2026-11-26 (19:39) quedó como
     la oficial (indicación del usuario): `metadisciplines/` en el repositorio (nombres, descripciones, centros,
@@ -276,8 +278,8 @@ Igual que en RAG-Ambiental (commit `948e02a` allá):
   los nombres de los datos (carpetas, campos del registro, del resultado denso, del proyecto denso, de los autores, y
   los archivos y campos de las meta-disciplinas: grupos, nodos, enlaces, asignación); límites de sesión y de servicio
   (los de hoy; las variables de entorno siguen mandando) y `[users]` (el diseño de cuentas, `enabled = false`). Otro
-  archivo: `REPOSMX_RAG_CONFIG` (no `REPOSMX_CONFIG`, que el núcleo ya usa para `repos.json`).
-- `web/src/project.jl`: el adaptador (`data_name`, `check_data_names` al arrancar, `LIMITS[]`). `/api/metadisciplines`
+  archivo: `REPOSMX_CONFIG` (desde el 2026-12-02, cuando el demo pasó a RAGKit, que lee `<PREFIJO>_CONFIG`; el núcleo usaba esa variable para `repos.json` y ahora usa `REPOSMX_REPOS_FILE`; antes el demo usaba `REPOSMX_RAG_CONFIG`).
+- `web/src/project.jl` (el adaptador de datos pasó a RAGKit el 2026-12-02: `data_name`, `check_data_names` al arrancar, `limits()`; aquí sólo queda lo propio: `setting`, `dget`, la traducción de las meta-disciplinas). `/api/metadisciplines`
   sale con los nombres del código (`nodes`, `links`, `name`, `words`, `documents`, `position`, `similarity`…), igual
   al anterior salvo esos nombres; `graph.js`, `map.js` y `selector.js` los leen así. `/api/health` dice el proyecto y
   los límites.
@@ -288,3 +290,8 @@ Igual que en RAG-Ambiental (commit `948e02a` allá):
   todas las páginas y la API iguales a la captura previa, la ruta de las disciplinas incluida, salvo los nombres de
   `/api/metadisciplines`.
 - El **aviso** (el pie de cada página: qué es el demo y qué no, qué se registra) también es del proyecto («el disclaimer también debe ir en el toml», 2026-12-02): `rag.toml`, `[disclaimer.<idioma>]`; el código lo pide con `disclaimer("demo")` y el arranque revisa que estén todas las frases. Comprobado en instancias aparte: el pie, igual al del demo en servicio. Sin reiniciar todavía (a pedido del usuario): los demos en servicio siguen con el código anterior.
+- **Un solo motor para los tres demos (2026-12-02, decisión del usuario):** `web/Project.toml` toma SimilaritySearch y
+  SimilaritySearchEngine de GitHub por rama (`main`, `master`), fijos en `web/Manifest.toml`, como RAG-Ambiental y
+  RAG-Legistlan; antes, de las carpetas de `~/Research`. Mismo código (`1c0f4db`, 0.2.0): comprobado en una instancia
+  aparte contra la captura del demo en servicio (17 páginas y llamadas iguales). El núcleo (`Project.toml` de la raíz)
+  sigue con sus rutas a `~/Research` para desarrollarlo; sólo el entorno del demo cambió.

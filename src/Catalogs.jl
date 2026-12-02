@@ -26,7 +26,7 @@ const CTI_LEVELS = (
 
 Downloads the CTI Área/Campo/Disciplina/Subdisciplina del Conocimiento catalogs from the
 Repositorio Nacional's public catalog API (`$CTI_API_BASE`) and saves each response verbatim as
-`<catalogs_dir>/cti_<name>.json`. Meant to be run once (manually, or via `reposmx fetch-catalogs`)
+`<catalogs_dir>/cti_<name>.json`. Meant to be run once (manually)
 -- these catalogs rarely change, unlike the per-repo harvested data. [`resolve_cti_code`](@ref)
 reads these files back to decode the bare `cti/<code>` values seen in harvested `dc:subject` text
 (see `Corpus.parse_keywords`).
@@ -73,7 +73,7 @@ function _cti_dicts(catalogs_dir::AbstractString)
         paths = [joinpath(catalogs_dir, "cti_$(level.name).json") for level in CTI_LEVELS]
         if !any(isfile, paths)
             println(stderr, "[catalogs] Catálogos CTI no encontrados en '$catalogs_dir' -- " *
-                             "corre 'reposmx fetch-catalogs' primero. Los códigos cti/<N> en " *
+                             "corre 'ReposMx.fetch_cti_catalogs()' primero. Los códigos cti/<N> en " *
                              "dc:subject se omitirán hasta entonces.")
         end
         Tuple(

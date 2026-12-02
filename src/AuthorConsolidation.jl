@@ -823,7 +823,7 @@ Known, accepted limitations (not chased further without new evidence):
   compound maternal surname's head word, does not match).
 - [`_SURNAME_PARTICLES`](@ref) is not exhaustively validated (see its docstring).
 - Not fast: on the real 10-repo development corpus (19,543 raw names), a full
-  `reposmx consolidate-authors` run (this clustering plus everything else that command does —
+  `rebuild_authors_index()` run (this clustering plus everything else that command does —
   RocksDB persistence, BM25 rebuilds, and, at the time of this measurement, the content-similarity
   join since removed from this module) took ~10 minutes. Full-corpus
   (~95-repo) runtime has not been measured; a very large candidate bucket (a common surname across

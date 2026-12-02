@@ -22,8 +22,6 @@ include("AuthorGrouping.jl")
 include("Indexing.jl")
 include("Search.jl")
 include("Server.jl")
-include("TUI.jl")
-include("CLI.jl")
 
 using .Types
 using .Config
@@ -45,8 +43,6 @@ using .AuthorGrouping
 using .Indexing
 using .Search
 using .Server
-using .TUI
-using .CLI
 
 export ParagraphHit,
        DEFAULT_DATA_DIR, DEFAULT_INDEX_DIR, get_repositories,
@@ -66,26 +62,6 @@ export ParagraphHit,
        put_topics!, get_topic_docs, get_topic_authors, intersect_topic_repo_docs, intersect_topic_repo_authors,
        SearchEngine, query_index, search_authors, find_similar_authors_by_profile, find_similar_documents_by_references,
        search_references, search_document_paragraphs, get_detailed_statistics, get_topic_elements, get_author_network,
-       start_server, launch_interactive_shell, main_cli
-
-"""
-    main(args=ARGS)
-
-Entry point for the ReposMx executable application.
-Enables direct invocation via `julia -m ReposMx [subcommand] [options...]`
-"""
-function main(args::Vector{String}=ARGS)::Cint
-    try
-        main_cli(args)
-        return 0
-    catch e
-        if !(e isa InterruptException)
-            showerror(stderr, e, catch_backtrace())
-            println(stderr)
-        end
-        return 1
-    end
-end
-@main
+       start_server
 
 end # module ReposMx

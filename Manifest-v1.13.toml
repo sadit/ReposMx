@@ -2,7 +2,7 @@
 
 julia_version = "1.13.3"
 manifest_format = "2.1"
-project_hash = "8daca8bd3bdbdf3fecc0517d213104e45331b3c1"
+project_hash = "69cd6d69ac6aefb65e6aaf65d38ced39ffc71ca0"
 
 [[deps.AbstractTrees]]
 git-tree-sha1 = "2d9c9a55f9c93e8887ad391fbae72f8ef55e1177"
@@ -101,13 +101,6 @@ registries = "General"
 uuid = "fa961155-64e5-5f13-b03f-caf6b980ea82"
 version = "0.5.0"
 
-[[deps.CodeTracking]]
-deps = ["InteractiveUtils", "REPL", "UUIDs"]
-git-tree-sha1 = "cfb7a2e89e245a9d5016b70323db412b3a7438d5"
-registries = "General"
-uuid = "da1fd8a2-8d9e-5ec2-8556-3022fb5608a2"
-version = "3.0.2"
-
 [[deps.CodecInflate64]]
 deps = ["TranscodingStreams"]
 git-tree-sha1 = "d981a6e8656b1e363a2731716f46851a2257deb7"
@@ -172,12 +165,6 @@ git-tree-sha1 = "b0bc6d2cad1fed8b7fd59a1551a991cb3d2809e6"
 registries = "General"
 uuid = "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8"
 version = "0.19.6"
-
-[[deps.DataValueInterfaces]]
-git-tree-sha1 = "bfc1187b79289637fa0ef6d4436ebdfe6905cbd6"
-registries = "General"
-uuid = "e2d170a0-9d28-54be-80f0-106bbe20a464"
-version = "1.0.0"
 
 [[deps.Dates]]
 deps = ["Printf"]
@@ -291,13 +278,6 @@ registries = "General"
 uuid = "cd3eb016-35fb-5094-929b-558a96fad6f3"
 version = "2.12.3"
 
-[[deps.Highlights]]
-deps = ["Artifacts", "JSON", "TreeSitter"]
-git-tree-sha1 = "f42fbcb5a2c86ea99db8ef35a942aeaf10708cdb"
-registries = "General"
-uuid = "eafb193a-b7ab-5a9e-9068-77385905fa72"
-version = "0.6.3"
-
 [[deps.HypergeometricFunctions]]
 deps = ["Gamma", "LinearAlgebra"]
 git-tree-sha1 = "c28dceeadc1c9c699656a3ac9d63f79cfaa17472"
@@ -316,11 +296,6 @@ git-tree-sha1 = "c72458f1962faeb003bf23cbdb75164fe6280906"
 registries = "General"
 uuid = "18e54dd8-cb9d-406c-a71d-865a43cbb235"
 version = "0.1.4"
-
-[[deps.InteractiveUtils]]
-deps = ["Markdown"]
-uuid = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
-version = "1.11.0"
 
 [[deps.InverseFunctions]]
 git-tree-sha1 = "5cc6ad3e2bfc75a11eed92632ee341d37f4a4536"
@@ -341,12 +316,6 @@ git-tree-sha1 = "d22e8bdb3f03c300a103ff23c0dd5a654c6701de"
 registries = "General"
 uuid = "92d709cd-6900-40b7-9082-c6be49f344b6"
 version = "0.2.7"
-
-[[deps.IteratorInterfaceExtensions]]
-git-tree-sha1 = "a3f24677c21f5bbe9d2a714f95dcd58337fb2856"
-registries = "General"
-uuid = "82899510-4779-5014-852e-03e436cf321d"
-version = "1.0.0"
 
 [[deps.JLLWrappers]]
 deps = ["Artifacts", "Preferences"]
@@ -502,12 +471,6 @@ registries = "General"
 uuid = "6f286f6a-111f-5878-ab1e-185364afe411"
 version = "0.10.5"
 
-[[deps.MyterialColors]]
-git-tree-sha1 = "01d8466fb449436348999d7c6ad740f8f853a579"
-registries = "General"
-uuid = "1c23619d-4212-4747-83aa-717207fae70f"
-version = "0.3.0"
-
 [[deps.NetworkOptions]]
 uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"
 version = "1.3.0"
@@ -559,13 +522,6 @@ registries = "General"
 uuid = "90014a1f-27ba-587c-ab20-58faa44d9150"
 version = "0.11.35"
 
-[[deps.Parameters]]
-deps = ["OrderedCollections", "UnPack"]
-git-tree-sha1 = "0ed04c372da78ff5b98e35e3bd4f4ca9931299cc"
-registries = "General"
-uuid = "d96e819e-fc66-5662-9728-84c9c7592b0a"
-version = "0.13.1"
-
 [[deps.Parsers]]
 deps = ["Dates", "PrecompileTools", "UUIDs"]
 git-tree-sha1 = "ba0dc8a8a67cacac4842631f960c046e4e563675"
@@ -577,10 +533,12 @@ version = "2.8.8"
 deps = ["Artifacts", "Dates", "Downloads", "FileWatching", "LibGit2", "Libdl", "Logging", "Markdown", "Printf", "Random", "SHA", "TOML", "Tar", "UUIDs", "Zstd_jll", "p7zip_jll"]
 uuid = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
 version = "1.13.0"
-weakdeps = ["REPL"]
 
     [deps.Pkg.extensions]
     REPLExt = "REPL"
+
+    [deps.Pkg.weakdeps]
+    REPL = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
 
 [[deps.PrecompileTools]]
 deps = ["Preferences"]
@@ -607,13 +565,6 @@ version = "0.5.7"
 deps = ["Unicode"]
 uuid = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 version = "1.11.0"
-
-[[deps.ProgressLogging]]
-deps = ["Logging", "SHA", "UUIDs"]
-git-tree-sha1 = "f0803bc1171e455a04124affa9c21bba5ac4db32"
-registries = "General"
-uuid = "33c8b6b6-d38a-422a-b730-caa89a2f386c"
-version = "0.1.6"
 
 [[deps.ProgressMeter]]
 deps = ["Printf"]
@@ -649,11 +600,6 @@ version = "2.11.3"
     [deps.QuadGK.weakdeps]
     Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 
-[[deps.REPL]]
-deps = ["Base64", "Dates", "FileWatching", "InteractiveUtils", "JuliaSyntaxHighlighting", "Markdown", "Sockets", "StyledStrings", "Unicode"]
-uuid = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
-version = "1.11.0"
-
 [[deps.Random]]
 deps = ["SHA"]
 uuid = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
@@ -673,7 +619,7 @@ uuid = "189a3867-3050-52da-a836-e630ba90ab69"
 version = "1.2.2"
 
 [[deps.ReposMx]]
-deps = ["Dates", "Downloads", "EzXML", "HTTP", "JSON", "JSON3", "LinearAlgebra", "PDFIO", "Pkg", "REPL", "RocksDB", "SHA", "SimilaritySearch", "SimilaritySearchEngine", "TOML", "Term", "TextSearch", "URIs", "Unicode", "ZipArchives"]
+deps = ["Dates", "Downloads", "EzXML", "HTTP", "JSON", "JSON3", "LinearAlgebra", "PDFIO", "Pkg", "RocksDB", "SHA", "SimilaritySearch", "SimilaritySearchEngine", "TOML", "TextSearch", "URIs", "Unicode", "ZipArchives"]
 path = "."
 uuid = "b7f9d8a1-4321-4f12-9876-123456789abc"
 version = "0.2.0"
@@ -767,13 +713,17 @@ version = "1.11.0"
 
 [[deps.SimilaritySearch]]
 deps = ["Accessors", "Dates", "Distances", "Distributions", "LinearAlgebra", "Mmap", "MultivariateStats", "ProgressMeter", "Random", "SIMD", "SearchModels", "SparseArrays", "Statistics", "StatsBase"]
-path = "/home/sadit/Research/SimilaritySearch.jl"
+git-tree-sha1 = "9ad88197667c66c95268f285b7835c0d2f6e7216"
+repo-rev = "main"
+repo-url = "https://github.com/sadit/SimilaritySearch.jl"
 uuid = "053f045d-5466-53fd-b400-a066f88fe02a"
 version = "1.6.12"
 
 [[deps.SimilaritySearchEngine]]
 deps = ["Dates", "JSON", "PrecompileTools", "Random", "RocksDB", "SimilaritySearch", "SparseArrays", "TextSearch"]
-path = "../../Research/SimilaritySearchEngine.jl"
+git-tree-sha1 = "c7c52a84ebb93add2b852d0f5a4f440f4322f766"
+repo-rev = "master"
+repo-url = "https://github.com/sadit/SimilaritySearchEngine.jl"
 uuid = "727cb942-cf72-4dec-85ff-a934ba36de1c"
 version = "0.2.0"
 
@@ -892,31 +842,10 @@ deps = ["Dates"]
 uuid = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 version = "1.0.3"
 
-[[deps.TableTraits]]
-deps = ["IteratorInterfaceExtensions"]
-git-tree-sha1 = "c06b2f539df1c6efa794486abfb6ed2022561a39"
-registries = "General"
-uuid = "3783bdb8-4a98-5b6b-af9a-565f29a5fe9c"
-version = "1.0.1"
-
-[[deps.Tables]]
-deps = ["DataAPI", "DataValueInterfaces", "IteratorInterfaceExtensions", "OrderedCollections", "TableTraits"]
-git-tree-sha1 = "a94d9bdda1b7bed0046cea645639ab3f62196fac"
-registries = "General"
-uuid = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
-version = "1.14.0"
-
 [[deps.Tar]]
 deps = ["ArgTools", "SHA"]
 uuid = "a4e569a6-e804-4fa4-b0f3-eef7a1d5b13e"
 version = "1.10.0"
-
-[[deps.Term]]
-deps = ["AbstractTrees", "CodeTracking", "Dates", "Highlights", "InteractiveUtils", "Logging", "Markdown", "MyterialColors", "OrderedCollections", "Parameters", "PrecompileTools", "ProgressLogging", "REPL", "Tables", "UUIDs", "Unicode", "UnicodeFun", "tree_sitter_julia_jll"]
-git-tree-sha1 = "723986b94b7d64842046ef482a0e2e7b89bc3249"
-registries = "General"
-uuid = "22787eb5-b846-44ae-b979-8e399b8463ab"
-version = "2.2.1"
 
 [[deps.TextSearch]]
 deps = ["Accessors", "Arpack", "Downloads", "JSON3", "LinearAlgebra", "ProgressMeter", "Random", "SHA", "SimilaritySearch", "SparseArrays", "StatsBase", "Unicode", "ZipArchives"]
@@ -930,13 +859,6 @@ git-tree-sha1 = "0c45878dcfdcfa8480052b6ab162cdd138781742"
 registries = "General"
 uuid = "3bb67fe8-82b1-5028-8e26-92a6c54297fa"
 version = "0.11.3"
-
-[[deps.TreeSitter]]
-deps = ["AbstractTrees", "CEnum", "JSON", "Libdl", "tree_sitter_jll"]
-git-tree-sha1 = "0728eb5912132a9b54836b84110956e6c77c3ffa"
-registries = "General"
-uuid = "f42328cb-ece0-4cf2-995f-9e7abb27d006"
-version = "0.3.2"
 
 [[deps.URIParser]]
 deps = ["Unicode"]
@@ -957,22 +879,9 @@ deps = ["Random", "SHA"]
 uuid = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 version = "1.11.0"
 
-[[deps.UnPack]]
-git-tree-sha1 = "387c1f73762231e86e0c9c5443ce3b4a0a9a0c2b"
-registries = "General"
-uuid = "3a884ed6-31ef-47d7-9d2a-63182c4928ed"
-version = "1.0.2"
-
 [[deps.Unicode]]
 uuid = "4ec0a83e-493e-50e2-b9ac-8f72acf5a8f5"
 version = "1.11.0"
-
-[[deps.UnicodeFun]]
-deps = ["REPL"]
-git-tree-sha1 = "53915e50200959667e78a92a418594b428dffddf"
-registries = "General"
-uuid = "1cfade01-22cf-5700-b092-accc4b62d6e1"
-version = "0.4.1"
 
 [[deps.XML2_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Libiconv_jll", "Zlib_jll"]
@@ -1019,20 +928,6 @@ git-tree-sha1 = "ca88363dd41d2547f52118287dd34dbbc14f3eb7"
 registries = "General"
 uuid = "fe1e1685-f7be-5f59-ac9f-4ca204017dfd"
 version = "1.2.3+0"
-
-[[deps.tree_sitter_jll]]
-deps = ["Artifacts", "JLLWrappers", "Libdl"]
-git-tree-sha1 = "897299387e52d7deeb295b204b96796452522571"
-registries = "General"
-uuid = "695101d5-1b81-5434-9529-70430e482717"
-version = "0.26.9+0"
-
-[[deps.tree_sitter_julia_jll]]
-deps = ["Artifacts", "JLLWrappers", "Libdl"]
-git-tree-sha1 = "940c5a89c367f566812c5816a4d14e935e91651f"
-registries = "General"
-uuid = "52be201e-a5e9-5cfe-8bf2-2dc4b062171c"
-version = "0.25.0+0"
 
 [registries.General]
 url = "https://github.com/JuliaRegistries/General.git"
