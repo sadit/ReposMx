@@ -3,6 +3,17 @@
 Fecha: 2026-11-26. Estado: decisiones tomadas el mismo día (sección 7); la fase 0 está hecha y la 1
 empezó (sección 6).
 
+
+> **2026-12-01: el demo pasó a inglés.** El código de `web/` (archivos, funciones, rutas, parámetros, campos de la
+> API y variables `REPOSMX_*`) está en inglés, como el de RAG-Ambiental, del que se copió; lo que lee el visitante y
+> las instrucciones del modelo están en `web/ui/es/` (`src/i18n.jl` las carga; `REPOSMX_LANG`), y el estilo y el
+> JS en `web/ui/common/` (`/static`). Se arranca con `web/serve.sh`; la llave del modelo va en
+> `data/web/generator.env` (lee también el viejo `generador.env`). Las rutas viejas (`/buscar`, `/autores`,
+> `/referencias`, `/lista`, `/alternativa`, `/mapa`, `/api/buscar`…) redirigen con 308 a las nuevas (`/search`,
+> `/authors`, `/references`, `/list`, `/alternative`, `/map`, `/api/search`…), y los parámetros viejos (`modo`,
+> `autor`, `vista`, `por_documento`) se siguen aceptando. Las carpetas `sitio/` y `metadisciplinas/` se llaman
+> `site/` y `metadisciplines/`. Lo que sigue en este documento usa los nombres de antes.
+
 ## Objetivo
 
 Un demo web de ReposMx con la misma funcionalidad que el demo del RAG ambiental
