@@ -27,3 +27,11 @@ unreachable = "{who} no responde en {url} ({type})"
 silent = "{who} lleva {secs} s sin mandar nada"
 cut = "{who} cortó la respuesta"
 rewrite_slow = "la reescritura tardó más de {secs} s"
+
+# Los temas de color, los mismos en todos los demos (RAGKit, kit.css y theme_select).
+[theme]
+slate = "Pizarra"
+solarized_light = "Solarized claro"
+solarized_dark = "Solarized oscuro"
+classic = "Clásico"
+auto = "Automático (del sistema)"

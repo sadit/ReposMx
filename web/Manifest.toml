@@ -2,7 +2,7 @@
 
 julia_version = "1.13.3"
 manifest_format = "2.1"
-project_hash = "3c2c06f69c7bc16e263143ee6007f339e0262276"
+project_hash = "521a494eeb0761ffcf18f83ef187cc8390f1b8fc"
 
 [[deps.AbstractTrees]]
 git-tree-sha1 = "2d9c9a55f9c93e8887ad391fbae72f8ef55e1177"
@@ -667,8 +667,8 @@ version = "2.11.3"
     Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 
 [[deps.RAGKit]]
-deps = ["Dates", "HTTP", "JSON", "SHA", "TOML"]
-git-tree-sha1 = "568f66ab5ff73719a0d5fb2e96d42f5aa1ffc010"
+deps = ["Dates", "HTTP", "JSON", "Oxygen", "SHA", "TOML"]
+git-tree-sha1 = "54ea40134519c3f8860df8d3ba6a962c1c5868b1"
 repo-rev = "main"
 repo-url = "git@github.com:sadit/RAGKit.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"
@@ -706,7 +706,7 @@ uuid = "b7f9d8a1-4321-4f12-9876-123456789abc"
 version = "0.2.0"
 
 [[deps.ReposMxWeb]]
-deps = ["Dates", "HTTP", "JSON", "Oxygen", "RAGKit", "ReposMx", "SHA", "SimilaritySearch", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
+deps = ["Dates", "HTTP", "JSON", "Oxygen", "RAGKit", "ReposMx", "SimilaritySearch", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
 path = "."
 uuid = "5d0c8f1e-7a42-4b6e-9c1d-3f2a8e6b9d47"
 version = "0.1.0"

@@ -4,7 +4,8 @@ queries encoded by Ollama, the answer written by a model (the Qwen API of the RA
 faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) with another corpus:
 
 - RAGKit (`~/Projects/RAGKit`): what every RAG demo shares: everything the visitor reads and every instruction sent to
-  the model, per language (`ui/<lang>/`), the project file (`rag.toml`: the data's names, the disclaimer, the limits).
+  the model, per language (`ui/<lang>/`), the project file (`rag.toml`: the data's names, the disclaimer, the limits),
+  and the common files of the pages (htmx, Alpine, d3, the themes, the map, the conversation's JS), served at /static/kit.
 - `project.jl`: what is particular to ReposMx in `rag.toml`: its settings and the mapping of its data to the code's names.
 - `corpus_store.jl`: opens the index and searches documents, authors and references; it knows nothing of HTTP.
 - the generator (the answer written with the fragments found) is RAGKit's; here only `fragment_hook`.
@@ -17,7 +18,7 @@ the files of our copy: it cites the sources with their metadata and the link to 
 """
 module ReposMxWeb
 
-using ReposMx, SimilaritySearchEngine, JSON, HTTP, URIs, SHA, Dates, Unicode
+using ReposMx, SimilaritySearchEngine, JSON, HTTP, URIs, Dates, Unicode
 using RAGKit
 import Oxygen
 import TOML
@@ -33,7 +34,6 @@ struct Service
     prefix::String                       # "" or "/reposmx": under which path the demo lives
     slots::Base.Semaphore                # simultaneous searches
     show_text::Bool                      # show the text of the parts of the full text (no: the user's decision)
-    versions::Dict{String,String}        # static file (path relative to ui/common) -> short fingerprint, so the browser keeps it without expiring
     started::DateTime
 end
 const SERVICE = Ref{Service}()
@@ -53,7 +53,7 @@ fragment_hook(r, id) = (id=id, title=r.title, citation=r.citation, section=secti
 include("api.jl")
 include("pages.jl")
 
-function routes(static_dir::AbstractString)
+function routes()
     Oxygen.get(guarded(api_search), "/api/search")
     Oxygen.get(guarded(api_answer), "/api/answer")
     Oxygen.get(guarded(api_conversation), "/api/conversation")
@@ -70,17 +70,7 @@ function routes(static_dir::AbstractString)
     Oxygen.get(guarded(page_authors, fail_html), "/authors")
     Oxygen.get(guarded(page_references, fail_html), "/references")
     Oxygen.stream(answer_stream, "/answer-stream")
-    Oxygen.staticfiles(static_dir, "static"; headers=["Cache-Control" => "public, max-age=31536000, immutable"])
-end
-
-"Fingerprint of every file under `dir`, by its path relative to it (with `/`: \"vendor/htmx.min.js\")."
-function static_versions(dir::AbstractString)
-    out = Dict{String,String}()
-    for (root, _, files) in walkdir(dir), f in files
-        path = joinpath(root, f)
-        out[replace(relpath(path, dir), '\\' => '/')] = bytes2hex(sha1(read(path)))[1:10]
-    end
-    out
+    static_routes()                              # RAGKit: ui/common at /static and the kit's at /static/kit
 end
 
 """
@@ -116,7 +106,7 @@ function main()
     port = parse(Int, get(ENV, "REPOSMX_PORT", "8790"))
     prefix = String(rstrip(get(ENV, "REPOSMX_PREFIX", "/reposmx"), '/'))
     (isempty(prefix) || startswith(prefix, "/")) || error("REPOSMX_PREFIX must start with /")
-    static_dir = common_dir()
+    load_static!(prefix)                         # RAGKit: the fingerprints of ui/common and of the kit's files
     println("ReposMxWeb on Julia ", VERSION, " with ", Threads.nthreads(), " threads, language ", ui_lang())
     println("project: ", project_name(), " (", project_file(), "); users ",
             lim.users_enabled ? "on" : "off (the limits of [users] are not enforced yet)")
@@ -135,8 +125,8 @@ function main()
     println("corpus opened in ", round(secs; digits=1), " s")
 
     SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(lim.concurrent_searches),
-                        get(ENV, "REPOSMX_SHOW_TEXT", "0") == "1", static_versions(static_dir), now())
-    routes(static_dir)
+                        get(ENV, "REPOSMX_SHOW_TEXT", "0") == "1", now())
+    routes()
     # As soon as it listens, one request to each route: the compilation is paid here and not at the first visit. It
     # is not a check: if Ollama is not there, the dense search fails here silently and is reported in the query.
     warmup = escapeuri(t("api.warmup_query"))                    # a query in the corpus language, so BM25 finds something

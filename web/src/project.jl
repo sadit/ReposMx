@@ -30,7 +30,7 @@ end
 
 # What the browser and the pages read from the metadisciplines files, with the code's names.
 const GROUP_FIELDS = ("key", "name", "name_en", "description", "words", "documents")
-const NODE_FIELDS = ("id", "name", "name_en", "description", "color", "documents", "words", "position")
+const NODE_FIELDS = ("id", "name", "name_en", "description", "color", "size", "words", "position")   # size: its documents, the area on the map
 const LINK_FIELDS = ("source", "target", "similarity", "shared", "jaccard")
 const ASSIGNMENT_FIELDS = ("document", "metadisciplines")
 const OPTIONAL_FIELDS = ("name_en", "description", "shared", "jaccard")       # not every file brings them

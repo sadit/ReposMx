@@ -110,7 +110,7 @@ name = "nombre"
 name_en = "nombre_en"
 description = "descripcion"
 color = "color"
-documents = "documentos"
+size = "documentos"                      # the node's size on the map: its documents
 words = "palabras"
 position = "plano"
 

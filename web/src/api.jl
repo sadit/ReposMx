@@ -238,7 +238,7 @@ api_collections(req::HTTP.Request) = (s = SERVICE[]; Oxygen.json(Dict(
     "cti" => Dict(n => [Dict("value" => x.name, "documents" => x.items) for x in v] for (n, v) in s.store.cti),
     "generator" => s.generator === nothing ? nothing : s.generator.name, "max_steps" => s.conversations.max_steps)))
 
-"The graph of the metadisciplines: `nodes` (id, name, name_en, description, color, documents, words, position) and `links` (source, target, similarity, shared, jaccard), with the code's names (project.jl maps the file's)."
+"The graph of the metadisciplines: `nodes` (id, name, name_en, description, color, size (its documents), words, position) and `links` (source, target, similarity, shared, jaccard), with the code's names (project.jl maps the file's)."
 function api_metadisciplines(req::HTTP.Request)
     g = SERVICE[].store.graph
     g === nothing && return fail(t("api.no_metadisciplines"), 404)
