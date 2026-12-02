@@ -284,4 +284,6 @@ Igual que en RAG-Ambiental (commit `948e02a` allá):
 - Comprobado en una instancia aparte (8791) contra una captura del demo en servicio: mismos resultados en la API de
   búsqueda, autores y referencias; las páginas iguales salvo lo que depende del generador (la instancia no tenía) y la
   ruta de las disciplinas (la instancia de la copia de trabajo no ve los catálogos: el núcleo fija sus carpetas al
-  precompilar), que se revisa al ponerlo en servicio.
+  precompilar). En servicio desde las 09:52 (apagado 1 min 32 s; bitácora anterior en `data/web/server.log.1`):
+  todas las páginas y la API iguales a la captura previa, la ruta de las disciplinas incluida, salvo los nombres de
+  `/api/metadisciplines`.
