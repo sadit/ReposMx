@@ -1,16 +1,16 @@
 """Colores falsos y plano de las meta-disciplinas, para el mapa (indicación del usuario, 2026-11-27).
 
-Proyecta los centros de las meta-disciplinas (metadisciplinas/centros.f32, Float32 de 1,024 × K por columnas, en el
+Proyecta los centros de las meta-disciplinas (metadisciplines/centros.f32, Float32 de 1,024 × K por columnas, en el
 orden de `orden_centros` de oficial.json) a sus tres primeras componentes principales. Cada componente, recortada a
 sus percentiles 2 y 98 y llevada a [0, 1], es un canal: (R, G, B). Así las meta-disciplinas que se parecen tienen
 colores parecidos y el mapa se ve como un gradiente. Las dos primeras componentes, en [-1, 1], son además el `plano`
 de cada nodo: el mapa siembra ahí la simulación de fuerzas y la jala suavemente hacia él, de modo que el color y la
 posición cuentan la misma historia.
 
-Escribe `color` ("#rrggbb") y `plano` ([x, y]) en cada nodo de metadisciplinas/grafo.json (el resto no cambia).
+Escribe `color` ("#rrggbb") y `plano` ([x, y]) en cada nodo de metadisciplines/grafo.json (el resto no cambia).
 Los canales van de 45 a 215 para que ningún color se pierda en el fondo claro ni en el oscuro.
 
-Uso: python3 experiments/rag_web/colorea_metadisciplinas.py [metadisciplinas]
+Uso: python3 experiments/rag_web/colorea_metadisciplinas.py [metadisciplines]
 """
 import json
 import sys
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-DIR = Path(sys.argv[1] if len(sys.argv) > 1 else "metadisciplinas")
+DIR = Path(sys.argv[1] if len(sys.argv) > 1 else "metadisciplines")
 LO, HI = 45, 215
 
 oficial = json.loads((DIR / "oficial.json").read_text())

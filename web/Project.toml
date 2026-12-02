@@ -11,6 +11,7 @@ ReposMx = "b7f9d8a1-4321-4f12-9876-123456789abc"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 SimilaritySearch = "053f045d-5466-53fd-b400-a066f88fe02a"
 SimilaritySearchEngine = "727cb942-cf72-4dec-85ff-a934ba36de1c"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 URIs = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
 Unicode = "4ec0a83e-493e-50e2-b9ac-8f72acf5a8f5"
 
@@ -20,4 +21,5 @@ SimilaritySearch = {path = "/home/sadit/Research/SimilaritySearch.jl"}
 SimilaritySearchEngine = {path = "../../../Research/SimilaritySearchEngine.jl"}
 
 [compat]
+TOML = "1.0.3"
 julia = "1.13"

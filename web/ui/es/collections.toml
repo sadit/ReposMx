@@ -1,0 +1,16 @@
+# Nombres, como los ve el visitante, de los modos de búsqueda, de las partes de un documento y de los niveles de la
+# clasificación CTI. Las claves de las partes (ficha, inicio, final) y de los niveles (area, campo, disciplina) son
+# valores de los datos: no se traducen, sólo sus nombres.
+[modes]
+dense = "Por significado"
+bm25 = "Por palabras"
+
+[sections]
+ficha = "ficha del registro"
+inicio = "inicio del texto"
+final = "final del texto"
+
+[cti_levels]
+area = "Área"
+campo = "Campo"
+disciplina = "Disciplina"

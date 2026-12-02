@@ -1,0 +1,385 @@
+# The corpus store: ReposMx's index (BM25 of documents, authors and references, and the RocksDB database) and the
+# dense project of the parts of each document (docs/plan-rag-web.md), opened read-only, and the search over them.
+# This file knows nothing about HTTP: the JSON face and the HTML face use it alike.
+#
+# Three collections searched separately (user's decision, 2026-11-26):
+# - documents: by meaning (the dense one: the record and the first and last parts of the full text) or by words
+#   (BM25 of the record). Inside an author's output, the same search restricted to their documents.
+# - authors: BM25 over the names of the consolidated profiles; precision matters more than meaning.
+# - references: BM25 over the bibliography of each document.
+#
+# The files of our copy never leave here: a result carries metadata, the link of the record in its repository and the
+# text the model reads, which the page shows only if it is from the record (see `is_public`).
+
+import SimilaritySearchEngine: search      # `search(store, ...)` below extends the engine's function
+
+const Search = ReposMx.Search
+const Dense = ReposMx.Dense
+const EngineIndex = ReposMx.EngineIndex
+const SSE = SimilaritySearchEngine
+
+const MODES = (:dense, :bm25)
+
+# ui/<lang>/collections.toml, read once per language: [modes], [sections] and [cti_levels] tables of key => name.
+# The section keys ("ficha", "inicio", "final") are data values of the dense project; only their names are language.
+const COLLECTION_NAMES = Dict{Tuple{String,String},Dict{String,Any}}()
+const COLLECTIONS_LOCK = ReentrantLock()
+
+function collections_toml()
+    file = ui_dir("collections.toml")
+    lock(() -> get!(() -> TOML.parsefile(file), COLLECTION_NAMES, (UI_ROOT[], LANG[])), COLLECTIONS_LOCK)
+end
+
+display_name(table::AbstractString, key::AbstractString) = String(get(get(collections_toml(), table, Dict{String,Any}()), String(key), key))
+
+"The display name of a part of a document (`ficha`, `inicio`, `final`); the key itself if the language file does not name it."
+section_name(key::AbstractString) = display_name("sections", key)
+"The display name of a search mode (`:dense`, `:bm25`)."
+mode_display_name(mode::Union{Symbol,AbstractString}) = display_name("modes", string(mode))
+"The display name of a CTI level (`area`, `campo`, `disciplina`)."
+cti_level_name(level::AbstractString) = display_name("cti_levels", level)
+
+struct EncoderError <: Exception
+    msg::String
+end
+
+struct CorpusStore
+    engine::Search.SearchEngine
+    dense::Union{Nothing,Dense.DenseIndex}
+    encoder::Dense.QueryEncoder
+    repos::Vector{String}
+    units::Int                     # of the dense project; 0 if unknown
+    documents::Int                 # with a record in the dense one; 0 if unknown
+    cti::Vector{Pair{String,Vector{@NamedTuple{name::String, items::Int}}}}   # level => values, from the followers
+    disciplines::Vector{@NamedTuple{name::String, items::Int, area::String, field::String}}   # to choose, by their path
+    metadisciplines::Vector{Dict{String,Any}}   # the meta-disciplines (oficial.json), by name
+    meta_docs::Dict{String,Set{String}}         # key => documents, to filter the search by words
+    doc_metas::Dict{String,Vector{String}}      # document => keys, to show them in each result
+    graph::Union{Nothing,Dict{String,Any}}      # grafo.json, for the map
+    colors::Dict{String,String}                 # key => "#rrggbb" (grafo.json, experiments/rag_web/colorea_metadisciplinas.py)
+    centers::Dict{String,Vector{Float32}}       # key => center (centros.f32), to list the most representative
+end
+has_metadisciplines(s::CorpusStore) = !isempty(s.metadisciplines)
+metadiscipline_name(s::CorpusStore, key) = (i = findfirst(g -> g["clave"] == key, s.metadisciplines); i === nothing ? key : string(s.metadisciplines[i]["nombre"]))
+metadiscipline_color(s::CorpusStore, key) = get(s.colors, key, "")
+
+# The CTI classification (SECIHTI catalogs) as the repositories declare it, by level (EngineIndex.CTI_FOLLOWERS): it is
+# searched in the partition of a project follower, with the same score as the global search. It is declared metadata;
+# it is not inferred for the documents that do not bring it (user's decision, 2026-11-26). The levels are data keys
+# (the API and the followers use them); their display names are in collections.toml (`cti_level_name`).
+const CTI_LEVELS = ["area", "campo", "disciplina"]
+prettify(x::AbstractString) = uppercasefirst(lowercase(x))
+strip_accents(x) = lowercase(Unicode.normalize(String(x); stripmark=true))
+
+has_dense(s::CorpusStore) = s.dense !== nothing
+modes(s::CorpusStore) = has_dense(s) ? MODES : (:bm25,)
+
+"""
+Opens the index of `index_dir` and the database of `data_dir`. It is opened from the main thread: reopening a text
+project parallelizes inside (`@BATCHES`) and that cannot run from a task. The indexes of authors and references are
+opened here and not in the first query that asks for them. `report` receives the startup lines.
+"""
+function open_store(; data_dir::AbstractString, index_dir::AbstractString, encoder::Dense.QueryEncoder, metadisciplines_dir::AbstractString="", report=println)
+    secs = @elapsed begin
+        engine = Search.SearchEngine(; index_dir, data_dir)
+        engine.docs === nothing && error("no document index in $index_dir (reposmx index)")
+        Search.ensure_authors_loaded!(engine)
+        Search.ensure_docs_refs_loaded!(engine)
+    end
+    report("  BM25 of documents, authors and references: $(round(secs; digits=1)) s")
+    secs = @elapsed dense = Dense.open_dense(index_dir)
+    units, documents = 0, 0
+    if dense === nothing
+        report("  no dense project in $(Dense.dense_workdir(index_dir)): search by words only")
+    else
+        f = joinpath(Dense.dense_dir(index_dir), "proyecto.json")       # what build_dense_project left
+        if isfile(f)
+            r = JSON.parse(read(f, String))
+            units = Int(get(r, "unidades", 0))
+            documents = Int(get(r, "fichas", 0))
+        end
+        report("  dense: $(units) parts of $(documents) documents, $(round(secs; digits=1)) s")
+    end
+    # the values of each level, from the project searched by default (the dense one, without the types that stay
+    # only as metadata; if it is not there, the one by words)
+    h = dense === nothing ? engine.docs : dense.handle
+    cti = [level => Dense.cti_values(h, level) for level in CTI_LEVELS]
+    report("  declared CTI classification: " * join(("$(length(v)) $(n)s" for (n, v) in cti), ", "))
+    # to choose a discipline arriving through its area and its field (the CTI tree): each one with its path
+    paths = ReposMx.Catalogs.cti_paths()
+    disciplines = sort!([(name=x.name, items=x.items, area=first(c), field=last(c))
+                         for x in Dict(cti)["disciplina"] for c in get(paths, x.name, [("", "")])]; by=x -> (x.area, x.field, x.name))
+    # the official meta-disciplines (metadisciplines/ in the repository: names, descriptions and graph) and the
+    # assignment of each document (data/index/dense/metadisciplinas_documentos.jsonl, from their centers); a document
+    # falls in one or two. The dense one has its follower; the one by words is filtered here.
+    dd = Dense.dense_dir(index_dir)
+    metadisciplines, meta_docs, graph = Dict{String,Any}[], Dict{String,Set{String}}(), nothing
+    doc_metas = Dict{String,Vector{String}}()
+    colors, centers = Dict{String,String}(), Dict{String,Vector{Float32}}()
+    if isfile(joinpath(metadisciplines_dir, "oficial.json")) && isfile(joinpath(dd, "metadisciplinas_documentos.jsonl"))
+        metadisciplines = sort!([Dict{String,Any}(String(k) => v for (k, v) in g) for g in JSON.parsefile(joinpath(metadisciplines_dir, "oficial.json"))["grupos"]];
+                                by=g -> strip_accents(string(g["nombre"])))
+        for l in eachline(joinpath(dd, "metadisciplinas_documentos.jsonl"))
+            r = JSON.parse(l)
+            doc_metas[string(r["documento"])] = String[string(c) for c in r["metadisciplinas"]]
+            for c in r["metadisciplinas"]; push!(get!(Set{String}, meta_docs, string(c)), string(r["documento"])); end
+        end
+        f = joinpath(metadisciplines_dir, "grafo.json")
+        isfile(f) && (graph = Dict{String,Any}(String(k) => v for (k, v) in JSON.parsefile(f)))
+        graph === nothing || for n in graph["nodos"]
+            c = get(n, "color", nothing)
+            c isa AbstractString && (colors[string(n["id"])] = String(c))
+        end
+        f = joinpath(metadisciplines_dir, "centros.f32")
+        if isfile(f)
+            order = String.(JSON.parsefile(joinpath(metadisciplines_dir, "oficial.json"))["orden_centros"])
+            C = reinterpret(Float32, read(f))
+            dim = length(C) ÷ length(order)
+            for (i, c) in enumerate(order)
+                v = Vector{Float32}(C[(i - 1) * dim + 1:i * dim])
+                centers[c] = v ./ sqrt(sum(abs2, v))
+            end
+        end
+        report("  meta-disciplines: $(length(metadisciplines))$(graph === nothing ? "" : ", with graph")")
+    end
+    CorpusStore(engine, dense, encoder, sort!(ReposMx.Storage.list_repo_names(; data_dir)), units, documents, cti, disciplines,
+                metadisciplines, meta_docs, doc_metas, graph, colors, centers)
+end
+
+function close_store(s::CorpusStore)
+    s.dense === nothing || Dense.close_dense(s.dense)
+    close(s.engine)
+end
+
+# ---------------------------------------------------------------------------------------------------------
+# Documents
+
+struct Result
+    repo::String
+    doc_id::String                 # the part ("<repo>:<id>#k") in the dense one; the document in BM25
+    document::String               # "<repo>:<id>"
+    score::Float32                 # what it was ordered by (higher is better)
+    similarity::Union{Nothing,Float32}
+    bm25::Union{Nothing,Float32}
+    section::String                # ficha, inicio or final
+    title::String
+    citation::String               # authors · year · type · institution
+    link::String                   # the record in its repository
+    abstract::String               # the abstract of the record (public metadata)
+    text::String                   # what the model reads
+end
+
+"The text of the part can be shown: those of the record are public metadata of the entry; those of the full text, no."
+is_public(r::Result) = r.section == "ficha"
+
+struct Author                      # whose output is searched
+    id::String                     # consolidated_id
+    name::String
+    documents::Vector{String}      # "<repo>:<id>"
+end
+
+struct SearchResponse
+    query::String
+    mode::Symbol
+    repo::String                   # "" = all
+    cti::Union{Nothing,Pair{String,String}}   # level => value; `nothing` = no filter
+    meta::String                   # key of the meta-discipline; "" = no filter
+    author::Union{Nothing,Author}
+    results::Vector{Result}
+    ms::Dict{String,Float64}
+end
+
+str_field(m, k) = (v = get(m, k, ""); v isa AbstractString ? String(strip(v)) : v === nothing ? "" : string(v))
+
+function citation_of(m)
+    cs = get(m, "creators", nothing)
+    authors = cs isa AbstractVector && !isempty(cs) ? String[strip(string(c)) for c in cs] :
+              String[strip(x) for x in split(str_field(m, "creator"), ';') if !isempty(strip(x))]
+    a = length(authors) > 4 ? join(first(authors, 3), "; ") * t("core.and_others") : join(authors, "; ")
+    year = get(m, "year", nothing)
+    join(filter(!isempty, [a, year === nothing ? "" : string(year), str_field(m, "type"), str_field(m, "publisher")]), " · ")
+end
+
+function make_result(m, doc_id, document, score, sim, bm, section, text)
+    Result(str_field(m, "repo"), doc_id, document, score, sim, bm, section, str_field(m, "title"), citation_of(m),
+           str_field(m, "liga"), str_field(m, "description"), text)
+end
+
+"An author's output (by their consolidated id, or what best resembles it): their documents."
+function author(s::CorpusStore, ref::AbstractString; limit::Int=5000)
+    s.engine.db === nothing && return nothing
+    p = Search.resolve_consolidated_profile(s.engine, ref)
+    p === nothing && return nothing
+    docs = ReposMx.DB.get_author_documents_for_group(s.engine.db, p["raw_names"]; limit=limit)
+    Author(String(p["consolidated_id"]), String(p["name"]),
+           unique!([EngineIndex.doc_key_of(d["repo"], d["doc_id"]) for d in docs if !isempty(get(d, "repo", "")) && !isempty(get(d, "doc_id", ""))]))
+end
+
+function encode(s::CorpusStore, query::AbstractString)
+    try
+        Dense.encode_query(s.encoder, query)
+    catch e
+        throw(EncoderError(t("core.encoder.failed"; url=s.encoder.url, reason=sprint(showerror, e))))
+    end
+end
+
+"""
+    search(store, query; mode, repo, cti, meta, author, k, per_document) -> SearchResponse
+
+- `:dense`: the query vector against the parts of each document (record, start and end), at most
+  `per_document` of the same document. With `author`, the comparison is exact against the parts of their
+  documents.
+- `:bm25`: words over the record (title, abstract, keywords and conclusions of the entry).
+
+`repo` limits to one repository ("" = all); with `author` it is not used.
+"""
+function search(s::CorpusStore, query::AbstractString; mode::Symbol=:dense, repo::AbstractString="",
+                cti::Union{Nothing,Pair{String,String}}=nothing, meta::AbstractString="", author::Union{Nothing,Author}=nothing,
+                k::Int=10, per_document::Int=2)
+    author === nothing || ((cti, meta) = (nothing, ""))     # inside an author's output it is not filtered by classification
+    mode in modes(s) || throw(ArgumentError(t("core.mode_unavailable"; mode=mode)))
+    ms = Dict{String,Float64}()
+    part = isempty(repo) ? nothing : String(repo)
+    results = Result[]
+    if mode == :dense
+        ms["encode"] = 1000 * @elapsed q = encode(s, query)
+        ms["search"] = 1000 * @elapsed hits = author === nothing ?
+            dense_search(s, q, k, part, cti, meta, per_document) :
+            Dense.search_among_documents(s.dense, q, author.documents, k; per_document=per_document)
+        ms["texts"] = 1000 * @elapsed append!(results, dense_results(s, hits))
+    else
+        # letters, photographs, earthquakes and datasets stay only as metadata (Corpus.NON_TEXT_TYPES): they are in
+        # the index by words but not in this collection nor in what the model reads
+        in_meta = isempty(meta) ? nothing : get(s.meta_docs, meta, Set{String}())
+        filter0 = author === nothing ? (_, m) -> m !== nothing && ReposMx.Corpus.is_text_document(str_field(m, "type")) :
+            let docs = Set(author.documents)
+                (_, m) -> m !== nothing && ReposMx.Corpus.is_text_document(str_field(m, "type")) &&
+                          EngineIndex.doc_key_of(str_field(m, "repo"), str_field(m, "id")) in docs
+            end
+        filter_ = in_meta === nothing ? filter0 :
+            (r, m) -> filter0(r, m) && EngineIndex.doc_key_of(str_field(m, "repo"), str_field(m, "id")) in in_meta
+        ms["search"] = 1000 * @elapsed hits = cti === nothing ?
+            Search._ftsearch(s.engine.docs, query, k; partition=author === nothing ? part : nothing,
+                             policy=EngineIndex.QUERY_POLICY, filter=filter_) :
+            ftsearch_cti(s, query, k, cti, isempty(repo) ? filter_ : (r, m) -> filter_(r, m) && str_field(m, "repo") == repo)
+        ms["texts"] = 1000 * @elapsed for h in hits
+            m = Search._hit_meta(s.engine.docs, h)
+            m === nothing && continue
+            d = something(h.doc_id, "")
+            push!(results, make_result(m, d, d, -h.distance, nothing, -h.distance, "ficha", ReposMx.Units.record_text(m)))
+        end
+    end
+    SearchResponse(String(query), mode, String(repo), cti, String(meta), author, results, ms)
+end
+
+const LIST_MAX = 100
+
+struct ListError <: Exception
+    msg::String
+end
+
+"""
+    list_documents(store, query; mode, repo, cti, meta, k) -> (results, order)
+
+Only list, without a written answer: up to `k` documents (one per document) with the filters.
+- With a query: those of the search (`mode`), like `search`.
+- Without a query and with a meta-discipline: the closest to its center (the most representative), with the other
+  filters.
+- Without a query, without a meta-discipline and with a discipline: the closest to the name of the discipline (by
+  words if there is no dense one).
+- Without a query nor one of those two: `ListError`, because a repository alone gives no meaningful order.
+"""
+function list_documents(s::CorpusStore, query::AbstractString; mode::Symbol=:dense, repo::AbstractString="",
+                        cti::Union{Nothing,Pair{String,String}}=nothing, meta::AbstractString="", k::Int=LIST_MAX)
+    k = clamp(k, 1, LIST_MAX)
+    if !isempty(query)
+        r = search(s, query; mode, repo, cti, meta, k, per_document=1)
+        return r.results, t("core.list.by_similarity"; query=query, how=t(mode == :dense ? "core.list.how_dense" : "core.list.how_bm25"))
+    end
+    part = isempty(repo) ? nothing : String(repo)
+    if !isempty(meta) && has_dense(s) && haskey(s.centers, meta)
+        hits = dense_search(s, s.centers[meta], k, part, cti, meta, 1)
+        return dense_results(s, hits), t("core.list.nearest_center")
+    elseif cti !== nothing
+        name = prettify(last(cti))
+        r = search(s, name; mode=has_dense(s) ? :dense : :bm25, repo, cti, meta, k, per_document=1)
+        return r.results, t("core.list.nearest_discipline"; name=name)
+    end
+    throw(ListError(t("core.list.need_filter")))
+end
+
+"The results of the dense one with their metadata."
+function dense_results(s::CorpusStore, hits)
+    metas = Dict(something(it.doc_id, "") => it.meta for it in SSE.fetch_items(s.engine.docs, unique([h.document for h in hits])))
+    out = Result[]
+    for h in hits
+        m = get(metas, h.document, nothing)
+        m === nothing && continue
+        push!(out, make_result(m, h.doc_id, h.document, h.similarity, h.similarity, nothing, h.seccion, h.texto))
+    end
+    out
+end
+
+"The dense one with the filters: the meta-discipline through its follower and, if there is also a discipline, this one as the meta's filter."
+function dense_search(s::CorpusStore, q, k, part, cti, meta, per_document)
+    isempty(meta) && return Dense.search_dense(s.dense, q, k; repo=part, cti, per_document=per_document)
+    f = cti === nothing ? nothing : let field = Dict(ReposMx.EngineIndex.CTI_FOLLOWERS)[first(cti)], v = last(cti)
+        (_, m) -> m !== nothing && v in get(m, field, String[])
+    end
+    Dense.search_dense(s.dense, q, k; repo=part, cti="metadisciplina" => String(meta), filter=f, per_document=per_document)
+end
+
+"BM25 in the partition `cti` (level => value) of the follower of `docs_content`; no results if the value does not exist."
+function ftsearch_cti(s::CorpusStore, query, k, cti, filter_)
+    try
+        v = SSE.open_follower(s.engine.docs, string(first(cti), "=", last(cti)))
+        SSE.ftsearch(v, query, k; policy=EngineIndex.QUERY_POLICY, filter=filter_, candidates=max(20k, 200))
+    catch e
+        e isa SSE.UnknownPartition || rethrow()
+        SSE.SearchResult[]
+    end
+end
+
+# ---------------------------------------------------------------------------------------------------------
+# Authors and references: lists, without a written answer.
+
+"Author profiles by name (BM25 over `authors_name`)."
+function search_authors(s::CorpusStore, query::AbstractString; repo::AbstractString="", k::Int=20)
+    secs = @elapsed r = Search.search_authors(s.engine, query; top=k, repo=isempty(repo) ? nothing : String(repo))
+    r["authors"], 1000secs
+end
+
+struct WithReferences
+    document::String
+    title::String
+    citation::String
+    link::String
+    total::Int                     # references of the document
+    matching::Vector{String}       # those that share the most words with the query
+    bm25::Float32
+end
+
+words_of(x) = Set(w for w in split(lowercase(Unicode.normalize(String(x); stripmark=true)), r"[^\p{L}\p{N}]+") if length(w) > 2)
+
+"Documents whose bibliography matches the query (BM25 over `docs_refs`), with the references that match best."
+function search_references(s::CorpusStore, query::AbstractString; repo::AbstractString="", k::Int=20, per_document::Int=3)
+    secs = @elapsed begin
+        hits = Search._ftsearch(s.engine.refs, query, k; partition=isempty(repo) ? nothing : String(repo),
+                                policy=EngineIndex.QUERY_POLICY, filter=nothing)
+        keys = [something(h.doc_id, "") for h in hits]
+        metas = Dict(something(it.doc_id, "") => it.meta for it in SSE.fetch_items(s.engine.docs, keys))
+        q = words_of(query)
+        out = WithReferences[]
+        for (h, key) in zip(hits, keys)
+            m = get(metas, key, nothing)
+            m === nothing && continue
+            refs = [str_field(r, "text") for r in get(m, "references", []) if r isa AbstractDict]
+            filter!(!isempty, refs)
+            points = [length(intersect(q, words_of(r))) for r in refs]
+            order = sortperm(points; rev=true)
+            matching = [refs[i] for i in first(order, per_document) if points[i] > 0]
+            push!(out, WithReferences(key, str_field(m, "title"), citation_of(m), str_field(m, "liga"), length(refs), matching, -h.distance))
+        end
+    end
+    out, 1000secs
+end

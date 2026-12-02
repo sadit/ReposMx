@@ -1,0 +1,8 @@
+Pregunta actual: {query}
+
+Fragmentos para responderla, cada uno con su id:
+
+{fragments}
+
+Responde la pregunta actual: {query}
+Después de cada afirmación pon entre corchetes el id del fragmento que la dice (ids de esta pregunta: {ids}).

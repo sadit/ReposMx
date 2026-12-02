@@ -19,8 +19,8 @@
 #
 # Escribe en data/index/dense/metadisciplinas-corrida/ (metadisciplinas.json, metadisciplinas_documentos.jsonl,
 # metadisciplinas_grafo.json, metadisciplinas_centros.f32), nunca sobre la corrida oficial: ésa está en
-# metadisciplinas/ (la del 2026-11-26) y su asignación la recalcula asigna_metadisciplinas.jl. Para fijar otra
-# corrida como oficial se copian esos archivos a metadisciplinas/ (ver su README).
+# metadisciplines/ (la del 2026-11-26) y su asignación la recalcula asigna_metadisciplinas.jl. Para fijar otra
+# corrida como oficial se copian esos archivos a metadisciplines/ (ver su README).
 # Uso (desde la raíz): julia +1.13.3 --project=. -t auto experiments/rag_web/metadisciplinas.jl [K]
 include(joinpath(@__DIR__, "cti_inferencia.jl"))
 using .CTIInference: ficha_vectors

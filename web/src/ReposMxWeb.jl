@@ -1,156 +1,194 @@
 """
-Demo web de búsqueda de ReposMx (docs/plan-rag-web.md, fase 2): un solo proceso de Julia con el índice de
-ReposMx embebido, las consultas codificadas por Ollama, la respuesta redactada por un modelo (la API de Qwen del
-RAG ambiental) y Oxygen para las dos caras. Es AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/sistema/web)
-con otro acervo:
+Search demo of ReposMx (docs/plan-rag-web.md, phase 2): a single Julia process with ReposMx's embedded index, the
+queries encoded by Ollama, the answer written by a model (the Qwen API of the RAG Ambiental) and Oxygen for the two
+faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) with another corpus:
 
-- `acervo.jl`: abre el índice y busca en documentos, autores y referencias; no sabe de HTTP.
-- `generador.jl`: la respuesta redactada con los fragmentos encontrados.
-- `conversacion.jl`: las conversaciones (pasos de pregunta, búsqueda y respuesta).
-- `api.jl`: cara JSON (`/api/...`).
-- `paginas.jl`: cara HTML (htmx, Alpine.js, Tailwind).
+- `i18n.jl`: everything the visitor reads and every instruction sent to the model, per language (`ui/<lang>/`).
+- `corpus_store.jl`: opens the index and searches documents, authors and references; it knows nothing of HTTP.
+- `generator.jl`: the answer written with the fragments found.
+- `conversation.jl`: the conversations (steps of question, search and answer).
+- `api.jl`: JSON face (`/api/...`).
+- `pages.jl`: HTML face (htmx, Alpine.js, Tailwind).
 
-Se levanta con `web/sirve.sh`. Sólo escucha en 127.0.0.1; hacia afuera lo publica el portero. Nunca sirve los
-archivos de nuestra copia: cita las fuentes con sus metadatos y la liga a su registro.
+Started with `web/serve.sh`. It listens only on 127.0.0.1; the gateway (portero) publishes it outward. It never serves
+the files of our copy: it cites the sources with their metadata and the link to their record.
 """
 module ReposMxWeb
 
 using ReposMx, SimilaritySearchEngine, JSON, HTTP, URIs, SHA, Dates, Unicode
 import Oxygen
 
-include("acervo.jl")
-include("generador.jl")
-include("conversacion.jl")
+include("i18n.jl")
+include("corpus_store.jl")
+include("generator.jl")
+include("conversation.jl")
 
-struct Servicio
-    acervo::Acervo
-    gen::Union{Nothing,Generador}      # `nothing`: sólo búsqueda
-    convs::Conversaciones
-    prefijo::String                    # "" o "/reposmx": bajo qué ruta vive el demo
-    cupo::Base.Semaphore               # búsquedas a la vez
-    mostrar_texto::Bool                # mostrar el texto de las partes del texto completo (no: decisión del usuario)
-    versiones::Dict{String,String}     # archivo estático -> huella corta, para que el navegador lo guarde sin caducar
-    arranque::DateTime
+struct Service
+    store::CorpusStore
+    generator::Union{Nothing,Generator}  # `nothing`: search only
+    conversations::Conversations
+    prefix::String                       # "" or "/reposmx": under which path the demo lives
+    slots::Base.Semaphore                # simultaneous searches
+    show_text::Bool                      # show the text of the parts of the full text (no: the user's decision)
+    versions::Dict{String,String}        # static file (path relative to ui/common) -> short fingerprint, so the browser keeps it without expiring
+    started::DateTime
 end
-const SERVICIO = Ref{Servicio}()
+const SERVICE = Ref{Service}()
 
 include("api.jl")
-include("paginas.jl")
+include("pages.jl")
 
-function rutas(estaticos::AbstractString)
-    Oxygen.get(cuida(api_buscar), "/api/buscar")
-    Oxygen.get(cuida(api_responder), "/api/responder")
-    Oxygen.get(cuida(api_conversacion), "/api/conversacion")
-    Oxygen.get(cuida(api_autores), "/api/autores")
-    Oxygen.get(cuida(api_referencias), "/api/referencias")
-    Oxygen.get(cuida(api_colecciones), "/api/colecciones")
-    Oxygen.get(cuida(api_metadisciplinas), "/api/metadisciplinas")
-    Oxygen.get(cuida(pagina_mapa, fallo_html), "/mapa")
-    Oxygen.get(cuida(api_salud), "/api/salud")
-    Oxygen.get(cuida(pagina_inicio, fallo_html), "/")
-    Oxygen.get(cuida(pagina_alternativa, fallo_html), "/alternativa")
-    Oxygen.get(cuida(pagina_lista, fallo_html), "/lista")
-    Oxygen.get(cuida(pagina_buscar, fallo_html), "/buscar")
-    Oxygen.get(cuida(pagina_autores, fallo_html), "/autores")
-    Oxygen.get(cuida(pagina_referencias, fallo_html), "/referencias")
-    Oxygen.stream(flujo_redaccion, "/redaccion")
-    Oxygen.staticfiles(estaticos, "estaticos"; headers=["Cache-Control" => "public, max-age=31536000, immutable"])
+# The old (Spanish) routes keep answering: a 308 to the new one, with a relative `Location` (the new names live in
+# the same folder as the old ones) and the same query string.
+const OLD_ROUTES = ["/buscar" => "search", "/autores" => "authors", "/referencias" => "references", "/lista" => "list",
+                    "/alternativa" => "alternative", "/mapa" => "map", "/redaccion" => "answer-stream",
+                    "/api/buscar" => "search", "/api/responder" => "answer", "/api/conversacion" => "conversation",
+                    "/api/autores" => "authors", "/api/referencias" => "references", "/api/colecciones" => "collections",
+                    "/api/metadisciplinas" => "metadisciplines", "/api/salud" => "health"]
+# the old static files, in their new places (the vendor libraries moved into a folder)
+const OLD_STATIC = Dict("htmx.min.js" => "vendor/htmx.min.js", "alpine.min.js" => "vendor/alpine.min.js", "d3.min.js" => "vendor/d3.min.js",
+                        "estilo.css" => "style.css", "grafo.js" => "graph.js", "mapa.js" => "map.js", "redaccion.js" => "answer.js",
+                        "selector.js" => "selector.js")
+
+query_suffix(req::HTTP.Request) = (q = URI(req.target).query; isempty(q) ? "" : "?" * q)
+redirect(location::AbstractString) = HTTP.Response(308, ["Location" => location])
+
+function routes(static_dir::AbstractString)
+    Oxygen.get(guarded(api_search), "/api/search")
+    Oxygen.get(guarded(api_answer), "/api/answer")
+    Oxygen.get(guarded(api_conversation), "/api/conversation")
+    Oxygen.get(guarded(api_authors), "/api/authors")
+    Oxygen.get(guarded(api_references), "/api/references")
+    Oxygen.get(guarded(api_collections), "/api/collections")
+    Oxygen.get(guarded(api_metadisciplines), "/api/metadisciplines")
+    Oxygen.get(guarded(page_map, fail_html), "/map")
+    Oxygen.get(guarded(api_health), "/api/health")
+    Oxygen.get(guarded(page_home, fail_html), "/")
+    Oxygen.get(guarded(page_alternative, fail_html), "/alternative")
+    Oxygen.get(guarded(page_list, fail_html), "/list")
+    Oxygen.get(guarded(page_search, fail_html), "/search")
+    Oxygen.get(guarded(page_authors, fail_html), "/authors")
+    Oxygen.get(guarded(page_references, fail_html), "/references")
+    Oxygen.stream(answer_stream, "/answer-stream")
+    Oxygen.staticfiles(static_dir, "static"; headers=["Cache-Control" => "public, max-age=31536000, immutable"])
+    # the old names
+    for (old, new) in OLD_ROUTES
+        Oxygen.get(req -> redirect(new * query_suffix(req)), old)
+    end
+    Oxygen.get("/estaticos/{file}") do req::HTTP.Request, file::String
+        redirect("../static/" * get(OLD_STATIC, file, file) * query_suffix(req))
+    end
+end
+
+"Fingerprint of every file under `dir`, by its path relative to it (with `/`: \"vendor/htmx.min.js\")."
+function static_versions(dir::AbstractString)
+    out = Dict{String,String}()
+    for (root, _, files) in walkdir(dir), f in files
+        path = joinpath(root, f)
+        out[replace(relpath(path, dir), '\\' => '/')] = bytes2hex(sha1(read(path)))[1:10]
+    end
+    out
 end
 
 """
     main()
 
-Configuración por variables de ambiente: `REPOSMX_PUERTO` (8790), `REPOSMX_PREFIJO` (`/reposmx`; vacío para
-servir en la raíz), `REPOSMX_RAIZ` (la raíz del repositorio), `REPOSMX_DATOS` (`data/repos`), `REPOSMX_INDICE`
-(`data/index`), `REPOSMX_A_LA_VEZ` (búsquedas simultáneas, 16), `OLLAMA_URL` (`http://127.0.0.1:11434`),
-`OLLAMA_MODELO` (`qwen3-embedding:0.6b-fp16`), `REPOSMX_FRAGMENTOS` (cuántos lee el generador, 6),
-`REPOSMX_PASOS` (preguntas por conversación, 6), `REPOSMX_FILA` (respuestas redactándose o en espera, 8),
-`REPOSMX_SUGERENCIAS` (preguntas para seguir, 3) y `REPOSMX_MOSTRAR_TEXTO` (`1` para mostrar el texto de las
-partes del texto completo; por omisión sólo se muestra el de la ficha).
+Configuration by environment variables: `REPOSMX_LANG` (the language of the UI, `web/ui/<lang>/`; `es`),
+`REPOSMX_PORT` (8790), `REPOSMX_PREFIX` (`/reposmx`; empty to serve at the root), `REPOSMX_ROOT` (the root of the
+repository), `REPOSMX_DATA` (`data/repos`), `REPOSMX_INDEX` (`data/index`), `REPOSMX_CONCURRENT` (simultaneous
+searches, 16), `OLLAMA_URL` (`http://127.0.0.1:11434`), `OLLAMA_MODEL` (`qwen3-embedding:0.6b-fp16`),
+`REPOSMX_FRAGMENTS` (how many the generator reads, 6), `REPOSMX_STEPS` (questions per conversation, 6),
+`REPOSMX_QUEUE` (answers being written or waiting, 8), `REPOSMX_SUGGESTIONS` (follow-up questions, 3) and
+`REPOSMX_SHOW_TEXT` (`1` to show the text of the parts of the full text; by default only that of the record is shown).
 
-El generador: `REPOSMX_GENERADOR_API` (la base de una API compatible con OpenAI), `REPOSMX_GENERADOR` (el
-modelo; `0` o vacío para servir sólo la búsqueda), `REPOSMX_GENERADOR_LLAVE`, `REPOSMX_GENERADOR_NOMBRE` (cómo
-se le llama en la página), `REPOSMX_GENERADOR_EXTRA` (un objeto JSON con campos de más; por omisión
-`{"enable_thinking": false}`) y `REPOSMX_REDACTAN` (respuestas a la vez, 1). `sirve.sh` las toma de
-`data/web/generador.env`, fuera de git.
+The generator: `REPOSMX_GENERATOR_API` (the base of an OpenAI-compatible API), `REPOSMX_GENERATOR` (the model; `0`
+or empty to serve only the search), `REPOSMX_GENERATOR_KEY`, `REPOSMX_GENERATOR_NAME` (what it is called on the page),
+`REPOSMX_GENERATOR_EXTRA` (a JSON object with extra fields; by default `{"enable_thinking": false}`) and
+`REPOSMX_WRITERS` (answers at once, 1). `serve.sh` takes them from `data/web/generator.env`, outside git.
+(The launcher passes the threads: `REPOSMX_THREADS`, 16.)
 
-No se comprueban los vectores al arrancar (decisión del usuario, 2026-11-26): el codificador se compara una vez
-con Colab antes de codificar (colab/codifica_cli.sh) y la calidad se mide en la evaluación (fase 3).
+The vectors are not checked at startup (the user's decision, 2026-11-26): the encoder is compared once with Colab
+before encoding (colab/codifica_cli.sh) and the quality is measured in the evaluation (phase 3).
 """
 function main()
-    raiz = get(ENV, "REPOSMX_RAIZ", dirname(dirname(@__DIR__)))
-    puerto = parse(Int, get(ENV, "REPOSMX_PUERTO", "8790"))
-    prefijo = String(rstrip(get(ENV, "REPOSMX_PREFIJO", "/reposmx"), '/'))
-    (isempty(prefijo) || startswith(prefijo, "/")) || error("REPOSMX_PREFIJO debe empezar con /")
-    estaticos = joinpath(raiz, "web", "estaticos")
-    println("ReposMxWeb en Julia ", VERSION, " con ", Threads.nthreads(), " hilos")
+    load_ui!()                                   # before anything that uses strings
+    check_strings(@__DIR__)
+    root = get(ENV, "REPOSMX_ROOT", dirname(dirname(@__DIR__)))
+    port = parse(Int, get(ENV, "REPOSMX_PORT", "8790"))
+    prefix = String(rstrip(get(ENV, "REPOSMX_PREFIX", "/reposmx"), '/'))
+    (isempty(prefix) || startswith(prefix, "/")) || error("REPOSMX_PREFIX must start with /")
+    static_dir = common_dir()
+    println("ReposMxWeb on Julia ", VERSION, " with ", Threads.nthreads(), " threads, language ", LANG[])
 
-    pasos = parse(Int, get(ENV, "REPOSMX_PASOS", "6"))
-    pasos >= 1 || error("REPOSMX_PASOS debe ser al menos 1")
-    convs = Conversaciones(; max_pasos=pasos)
+    steps = parse(Int, get(ENV, "REPOSMX_STEPS", "6"))
+    steps >= 1 || error("REPOSMX_STEPS must be at least 1")
+    conversations = Conversations(; max_steps=steps)
 
-    gen = nothing
-    api_gen = String(rstrip(strip(get(ENV, "REPOSMX_GENERADOR_API", "")), '/'))
-    modelo_gen = strip(get(ENV, "REPOSMX_GENERADOR", ""))
-    if !isempty(api_gen) && !(modelo_gen in ("", "0"))
-        extra = strip(get(ENV, "REPOSMX_GENERADOR_EXTRA", "{\"enable_thinking\": false}"))
+    generator = nothing
+    gen_api = String(rstrip(strip(get(ENV, "REPOSMX_GENERATOR_API", "")), '/'))
+    gen_model = strip(get(ENV, "REPOSMX_GENERATOR", ""))
+    if !isempty(gen_api) && !(gen_model in ("", "0"))
+        extra = strip(get(ENV, "REPOSMX_GENERATOR_EXTRA", "{\"enable_thinking\": false}"))
         extra = Dict{String,Any}(String(k) => v for (k, v) in JSON.parse(extra))
-        gen = Generador(api_gen, modelo_gen; api=:openai, nombre=get(ENV, "REPOSMX_GENERADOR_NOMBRE", modelo_gen),
-                        llave=strip(get(ENV, "REPOSMX_GENERADOR_LLAVE", "")), extra,
-                        fragmentos=parse(Int, get(ENV, "REPOSMX_FRAGMENTOS", "6")), max_fila=parse(Int, get(ENV, "REPOSMX_FILA", "8")),
-                        sugerencias=parse(Int, get(ENV, "REPOSMX_SUGERENCIAS", "3")),
-                        a_la_vez=parse(Int, get(ENV, "REPOSMX_REDACTAN", "1")), max_silencio=120)
+        generator = Generator(gen_api, gen_model; api=:openai, name=get(ENV, "REPOSMX_GENERATOR_NAME", gen_model),
+                              key=strip(get(ENV, "REPOSMX_GENERATOR_KEY", "")), extra,
+                              fragments=parse(Int, get(ENV, "REPOSMX_FRAGMENTS", "6")), max_queue=parse(Int, get(ENV, "REPOSMX_QUEUE", "8")),
+                              suggestions=parse(Int, get(ENV, "REPOSMX_SUGGESTIONS", "3")),
+                              concurrent=parse(Int, get(ENV, "REPOSMX_WRITERS", "1")), max_silence=120)
         try
-            t = @elapsed prueba_generador(gen)
-            println("generador: ", gen.modelo, " en ", gen.url, ", lee ", gen.fragmentos, " fragmentos, ", gen.a_la_vez,
-                    " a la vez (", round(t; digits=1), " s la primera respuesta)")
+            secs = @elapsed probe_generator(generator)
+            println("generator: ", generator.model, " at ", generator.url, ", reads ", generator.fragments, " fragments, ", generator.concurrent,
+                    " at once (", round(secs; digits=1), " s the first answer)")
         catch e
-            e isa ErrorGenerador || rethrow()
-            @warn "sin generador: se sirve sólo la búsqueda" motivo = e.msg
-            gen = nothing
+            e isa GeneratorError || rethrow()
+            @warn "no generator: serving only the search" reason = e.msg
+            generator = nothing
         end
     else
-        println("sin generador (falta REPOSMX_GENERADOR_API o REPOSMX_GENERADOR): sólo búsqueda")
+        println("no generator (REPOSMX_GENERATOR_API or REPOSMX_GENERATOR is missing): only the search")
     end
 
-    println("abriendo el acervo:")
-    cod = Dense.QueryEncoder(get(ENV, "OLLAMA_URL", "http://127.0.0.1:11434"), get(ENV, "OLLAMA_MODELO", "qwen3-embedding:0.6b-fp16"))
-    t = @elapsed acervo = abre(; data_dir=get(ENV, "REPOSMX_DATOS", joinpath(raiz, "data", "repos")),
-                                index_dir=get(ENV, "REPOSMX_INDICE", joinpath(raiz, "data", "index")), cod,
-                                metas_dir=joinpath(raiz, "metadisciplinas"))
-    println("acervo abierto en ", round(t; digits=1), " s")
+    println("opening the corpus:")
+    encoder = Dense.QueryEncoder(get(ENV, "OLLAMA_URL", "http://127.0.0.1:11434"), get(ENV, "OLLAMA_MODEL", "qwen3-embedding:0.6b-fp16"))
+    secs = @elapsed store = open_store(; data_dir=get(ENV, "REPOSMX_DATA", joinpath(root, "data", "repos")),
+                                       index_dir=get(ENV, "REPOSMX_INDEX", joinpath(root, "data", "index")), encoder,
+                                       metadisciplines_dir=joinpath(root, "metadisciplines"))
+    println("corpus opened in ", round(secs; digits=1), " s")
 
-    versiones = Dict(f => bytes2hex(sha1(read(joinpath(estaticos, f))))[1:10] for f in readdir(estaticos) if isfile(joinpath(estaticos, f)))
-    SERVICIO[] = Servicio(acervo, gen, convs, prefijo, Base.Semaphore(parse(Int, get(ENV, "REPOSMX_A_LA_VEZ", "16"))),
-                          get(ENV, "REPOSMX_MOSTRAR_TEXTO", "0") == "1", versiones, now())
-    rutas(estaticos)
-    # En cuanto escucha, una petición a cada ruta: la compilación se paga aquí y no en la primera visita. No es
-    # una comprobación: si Ollama no está, la búsqueda densa falla aquí en silencio y se avisa en la consulta.
+    SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(parse(Int, get(ENV, "REPOSMX_CONCURRENT", "16"))),
+                        get(ENV, "REPOSMX_SHOW_TEXT", "0") == "1", static_versions(static_dir), now())
+    routes(static_dir)
+    # As soon as it listens, one request to each route: the compilation is paid here and not at the first visit. It
+    # is not a check: if Ollama is not there, the dense search fails here silently and is reported in the query.
+    warmup = escapeuri(t("api.warmup_query"))                    # a query in the corpus language, so BM25 finds something
+    warmup_author = escapeuri(t("api.warmup_author"))
+    warmup_references = escapeuri(t("api.warmup_references"))
     Threads.@spawn begin
-        base = "http://127.0.0.1:$puerto$prefijo"
-        pide(ruta; h=Pair{String,String}[]) = HTTP.get(base * ruta, h; connect_timeout=1, request_timeout=120, status_exception=false).status
+        base = "http://127.0.0.1:$port$prefix"
+        get_status(route; h=Pair{String,String}[]) = HTTP.get(base * route, h; connect_timeout=1, request_timeout=120, status_exception=false).status
         for _ in 1:300
             try
-                pide("/api/salud") == 200 && break
+                get_status("/api/health") == 200 && break
             catch
             end
             sleep(0.1)
         end
-        t = @elapsed begin
-            pide("/"); pide("/api/colecciones"); pide("/alternativa"); pide("/mapa"); pide("/api/metadisciplinas")
-            pide("/autores?q=garcia"); pide("/api/autores?q=garcia&k=3")
-            pide("/referencias?q=redes+neuronales"); pide("/api/referencias?q=redes+neuronales&k=3")
-            for m in modos(acervo)
-                pide("/api/buscar?q=agua&k=3&modo=$m")
-                pide("/buscar?q=agua&k=3&modo=$m"; h=["HX-Request" => "true"])
+        secs = @elapsed begin
+            get_status("/"); get_status("/api/collections"); get_status("/alternative"); get_status("/map"); get_status("/api/metadisciplines")
+            get_status("/authors?q=$warmup_author"); get_status("/api/authors?q=$warmup_author&k=3")
+            get_status("/references?q=$warmup_references"); get_status("/api/references?q=$warmup_references&k=3")
+            get_status("/api/buscar?q=$warmup&k=3")                          # an old route: compiles the redirect
+            for m in modes(store)
+                get_status("/api/search?q=$warmup&k=3&mode=$m")
+                get_status("/search?q=$warmup&k=3&mode=$m"; h=["HX-Request" => "true"])
             end
-            lock(() -> empty!(convs.vivas), convs.candado)                       # las del calentamiento no cuentan
+            lock(() -> empty!(conversations.live), conversations.lock)       # the warm-up's do not count
         end
-        println("rutas calentadas en ", round(t; digits=1), " s\nlisto: ", base, "/")
+        println("routes warmed in ", round(secs; digits=1), " s\nready: ", base, "/")
         flush(stdout)
     end
-    # Sin bitácora de accesos (llevaría el texto de las consultas), sin /docs ni /metrics, sin trazas al cliente.
-    Oxygen.serve(; host="127.0.0.1", port=puerto, prefix=isempty(prefijo) ? nothing : prefijo, parallel=true,
+    # No access log (it would carry the query text), no /docs or /metrics, no traces to the client.
+    Oxygen.serve(; host="127.0.0.1", port=port, prefix=isempty(prefix) ? nothing : prefix, parallel=true,
                  docs=false, metrics=false, show_errors=false, show_banner=false, access_log=nothing)
 end
 

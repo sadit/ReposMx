@@ -21,5 +21,5 @@
 # experiments/author_matching/build_vocabulary_93repos.jl)
 /experiments/author_matching/vocab_93repos.txt
 
-# El worktree de la rama gh-pages (sitio/publica.sh)
+# El worktree de la rama gh-pages (site/publica.sh)
 /.gh-pages/

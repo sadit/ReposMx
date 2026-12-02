@@ -7,7 +7,7 @@
 #   colab/drive.sh vectores   los vectores ya bajados -> Drive
 #   colab/drive.sh bajar      los vectores que haya en Drive -> local (los que falten)
 #   colab/drive.sh espejo     `vectores` cada 5 min mientras corre colab/orquesta.sh, y una vez al final
-#   colab/drive.sh metas      las meta-disciplinas oficiales (metadisciplinas/) y su asignación -> Drive
+#   colab/drive.sh metas      las meta-disciplinas oficiales (metadisciplines/) y su asignación -> Drive
 #   colab/drive.sh estado     qué hay en Drive
 #
 # Nunca borra: `rclone copy` copia lo nuevo o cambiado y deja lo demás. Variable: REMOTO
@@ -24,7 +24,7 @@ case "${1:-}" in
   bajar)    mkdir -p "$D/vectores"; "${RC[@]}" --ignore-existing --include "*.f16" "$REMOTO/vectores" "$D/vectores" ;;
   espejo)   while pgrep -f colab/orquesta.sh >/dev/null; do "$0" vectores 2>&1 | tail -1; sleep 300; done
             "$0" vectores 2>&1 | tail -1; echo "$(date '+%F %T') espejo terminado: $(rclone lsf "$REMOTO/vectores" | grep -c '\.f16$') lotes en Drive" ;;
-  metas)    "${RC[@]}" metadisciplinas "${REMOTO%/dense}/metadisciplinas"
+  metas)    "${RC[@]}" metadisciplines "${REMOTO%/dense}/metadisciplinas"
             "${RC[@]}" --include "metadisciplinas_documentos.jsonl" --max-depth 1 "$D" "${REMOTO%/dense}/metadisciplinas" ;;
   estado)   for d in textos vectores; do echo "$d: $(rclone lsf "$REMOTO/$d" 2>/dev/null | wc -l) archivos"; done
             rclone lsf --max-depth 1 "$REMOTO" ;;

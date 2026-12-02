@@ -1,0 +1,23 @@
+# Mensajes de las capas de abajo (acervo, codificador, generador) que pueden llegar al visitante.
+mode_unavailable = "modo no disponible: {mode}"
+# Va al final de la cita cuando hay más de cuatro autores: «García; Pérez; López y otros».
+and_others = " y otros"
+
+[encoder]
+failed = "Ollama no codificó la consulta en {url}: {reason}"
+
+[list]
+by_similarity = "por su parecido con «{query}» ({how})"
+how_dense = "por significado"
+how_bm25 = "por palabras"
+nearest_center = "los más cercanos al centro de la meta-disciplina (los más representativos)"
+nearest_discipline = "los más cercanos al nombre de la disciplina, «{name}»"
+need_filter = "Para listar sin pregunta, elige una meta-disciplina o una disciplina."
+
+[generator]
+error_prefix = "generador: "
+api_name = "la API del generador"
+status = "{who} respondió {status}: {body}"
+unreachable = "{who} no responde en {url} ({type})"
+silent = "{who} lleva {secs} s sin mandar nada"
+cut = "{who} cortó la respuesta"

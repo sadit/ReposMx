@@ -1,4 +1,4 @@
-# Asigna las meta-disciplinas oficiales (metadisciplinas/, la corrida del 2026-11-26) a los documentos de texto: cada
+# Asigna las meta-disciplinas oficiales (metadisciplines/, la corrida del 2026-11-26) a los documentos de texto: cada
 # uno va al centro más cercano a su ficha y, si el segundo está a menos de `margen` de similitud, también a ése. Es la
 # misma regla de experiments/rag_web/metadisciplinas.jl, sobre los centros guardados; sirve para documentos nuevos o
 # para otra codificación. Escribe data/index/dense/metadisciplinas_documentos.jsonl (lo lee Dense.build_dense_project).
@@ -10,7 +10,7 @@ using ReposMx, JSON
 import SimilaritySearch as SS
 
 const RAIZ = dirname(dirname(@__DIR__))
-const OFICIAL = joinpath(RAIZ, "metadisciplinas")
+const OFICIAL = joinpath(RAIZ, "metadisciplines")
 const DIR = ReposMx.Dense.dense_dir(joinpath(RAIZ, "data", "index"))
 const SALIDA = joinpath(DIR, "metadisciplinas_documentos.jsonl")
 

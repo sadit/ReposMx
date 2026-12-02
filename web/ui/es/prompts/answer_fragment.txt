@@ -1,0 +1,6 @@
+<fragmento id="{id}">
+documento: {title}
+autores y fuente: {citation}
+parte: {section}
+texto: {text}
+</fragmento>

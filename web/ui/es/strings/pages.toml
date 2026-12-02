@@ -1,0 +1,218 @@
+# Frases de las páginas del demo (src/pages.jl) y de sus guiones (los que empiezan con `js.` van al navegador como un
+# JSON en <head>; los `{nombre}` los llena quien los usa). Las que llevan marcas HTML se usan con `t_html`.
+
+new_conversation = "Conversación nueva"
+start_new_conversation = "Empezar una conversación nueva"
+no_conversation = "Esa conversación ya no está en la memoria del servidor (se pierden al reiniciarlo o cuando llevan mucho sin usarse)."
+searching = "Buscando…"
+
+[theme]
+pizarra = "Pizarra"
+sol_claro = "Solarized claro"
+sol_oscuro = "Solarized oscuro"
+clasico = "Clásico"
+auto = "Automático (del sistema)"
+
+[nav]
+aria = "Colecciones"
+documents = "Documentos"
+authors = "Autores"
+references = "Referencias"
+map = "Mapa"
+how_made = "Cómo se hizo ↗"
+theme = "Tema"
+
+[mode_help]
+dense = "Compara el significado de la pregunta con la ficha y con el inicio y el final del texto de cada documento (vectores de Qwen3-Embedding)."
+bm25 = "Busca las palabras de la consulta en la ficha de cada documento: título, resumen y palabras clave (BM25)."
+
+[repo]
+label = "Repositorio"
+all = "todos ({n})"
+
+[meta]
+label = "Meta-disciplina"
+all = "todas"
+title = "Grupos de palabras clave por significado, encontrados en el acervo y nombrados por un modelo de lenguaje. Un documento cae en uno o dos."
+see_map = "ver el mapa"
+filter_placeholder = "Filtra por nombre o por palabras: robótica, migración, maíz…"
+filter_aria = "Filtrar meta-disciplinas"
+change_on_map = "cambiar en el mapa"
+choose_on_map = "elegir en el mapa"
+remove = "quitar"
+
+[cti]
+label = "Disciplina"
+all = "todas"
+title = "La clasificación CTI (catálogos de SECIHTI) tal como la declara cada repositorio. Sólo una parte de los documentos la trae."
+filter_placeholder = "Filtra por área, campo o disciplina"
+filter_aria = "Filtrar disciplinas"
+
+[footer]
+demo = "Demo de investigación sobre los repositorios institucionales mexicanos que publican por OAI-PMH. Cada resultado lleva a su registro en el repositorio de origen; este sitio no comparte los documentos."
+generated = " La respuesta redactada es texto generado por un modelo y puede estar equivocada."
+not_saved = "Las conversaciones no se guardan: se pierden al cerrar la página o al reiniciarse el servicio."
+data_before = "Los datos y la metodología están en"
+site_link = "el sitio de ReposMx"
+
+[slow]
+notice = "Este demo tiene recursos limitados: redacta {amount} a la vez."
+one_answer = "una respuesta"
+n_answers = "{n} respuestas"
+
+[question]
+limit_reached = "Esta conversación llegó al límite de {n} preguntas."
+placeholder_first = "Escribe una pregunta o un tema, por ejemplo: ¿qué se ha estudiado sobre la calidad del agua en acuíferos?"
+placeholder_next = "Sigue la conversación: escribe la pregunta completa"
+label = "Pregunta"
+ask = "Preguntar"
+follow = "Seguir"
+list = "Listar"
+list_title = "Sólo listar, sin respuesta redactada: hasta {max} documentos de la pregunta o, sin pregunta, los más representativos de la meta-disciplina o la disciplina elegida"
+counter = "Pregunta {n} de {max}. Cada pregunta se busca por separado; para redactar, el modelo también lee las preguntas y respuestas anteriores."
+wait_finish = "Espera a que termine la respuesta para seguir."
+
+[form]
+how = "Cómo"
+dense_pending = "La búsqueda por significado estará disponible cuando termine la codificación de los documentos."
+
+[card]
+similarity = "similitud"
+matches_in = "Coincide en el {section}, que el modelo leyó para redactar; el texto completo se consulta en el repositorio."
+see_less = "Ver menos"
+see_more = "Ver más"
+open_record = "Ver el registro en el repositorio ↗"
+search_here = "buscar aquí"
+search_here_title = "La misma pregunta, sólo en esta meta-disciplina"
+neighbors = "vecinas"
+neighbors_title = "Esta meta-disciplina en el mapa, con sus vecinas"
+
+[answer]
+fragment_one = "el fragmento {n}"
+fragments_range = "los fragmentos {from} a {to}"
+title = "Respuesta redactada por un modelo"
+preparing = "Preparando la respuesta…"
+reading = "El modelo está leyendo {what}{conversation}."
+and_conversation = " y la conversación"
+retry = "Intentar de nuevo"
+follow_up = "Para seguir"
+suggested_note = "Preguntas propuestas por el modelo a partir de los mismos fragmentos; al elegir una se busca de nuevo."
+noscript = "La respuesta redactada necesita JavaScript; las fuentes de abajo no."
+generated_by = "Texto generado por {name} con {what}{and_previous}; las citas llevan el número del documento en la lista de fuentes. Puede estar equivocado: verifícalo en las fuentes."
+and_previous = " y las preguntas y respuestas anteriores"
+
+[filters]
+meta = "meta-disciplina {name}"
+cti = "{level} {value} (declarada)"
+repo = "en {repo}"
+
+[step]
+question = "Pregunta"
+no_results = "No hubo resultados para esa pregunta."
+no_answer = "Esta pregunta quedó sin respuesta redactada."
+sources = "Fuentes de la pregunta {n}"
+in_author_output = "en la producción de {name}"
+
+[timing]
+encode = "codificar {ms} ms"
+search = "buscar {ms} ms"
+
+[heading]
+intro = "Tesis, artículos, libros y reportes de los repositorios institucionales mexicanos."
+total = "{n} documentos de {repos} repositorios."
+total_unknown = "Documentos de {repos} repositorios."
+map_hint = "Elige en el mapa una meta-disciplina (un tema que sale de las palabras clave de los propios documentos) para preguntar dentro de ella o listar sus documentos más representativos."
+answers = "Un modelo de lenguaje redacta una respuesta con lo encontrado y cita cada documento; se puede seguir preguntando, hasta {max} preguntas por conversación."
+queue_note = "{slow} Si hay otras personas usándolo, la tuya espera su turno."
+author_scope = "Se busca sólo en la producción de {name}: {count}."
+document_one = "{n} documento"
+document_many = "{n} documentos"
+search_all = "Buscar en todo"
+alternative = "Interfaz alternativa"
+back_to_home = "Volver a la entrada con el mapa"
+
+[selector]
+aria = "Mapa de meta-disciplinas"
+filter_placeholder = "Resalta por nombre o palabra: robótica, agua, poesía…"
+filter_aria = "Resaltar meta-disciplinas"
+smaller = "Achicar el mapa"
+larger = "Agrandar el mapa"
+canvas_aria = "Mapa de meta-disciplinas: haz clic en una para elegirla"
+help = "Haz clic en una meta-disciplina para elegirla. Cada color es la proyección de su centro a tres dimensiones (rojo, verde y azul) y la posición sigue a las dos primeras: las que se parecen quedan cerca y con colores parecidos."
+how_made = "Cómo se hicieron"
+
+[list]
+not_in_author = "La lista no se hace dentro de la producción de un autor; escribe una pregunta."
+empty = "No hubo documentos con esos filtros."
+aria = "Lista de documentos"
+title = "Lista · {n} documentos"
+close = "Cerrar la lista"
+note = "Sin respuesta redactada; a lo más {max}, uno por documento. Cada título lleva a su registro en el repositorio de origen."
+
+[notice]
+encoder_down = "El codificador de consultas no está disponible. Prueba la búsqueda por palabras."
+step_limit = "Esta conversación llegó al límite de {n} preguntas; empieza una nueva."
+author_not_found = "No se encontró ese autor."
+
+[list_form]
+label = "Consulta"
+search = "Buscar"
+
+[authors]
+example = "Nombre de una persona, por ejemplo: Téllez Eric"
+summary = "{n} perfiles · BM25 sobre los nombres · {ms} ms"
+none = "No hay perfiles con ese nombre."
+document_one = "documento"
+document_many = "documentos"
+topics = "Temas:"
+coauthors = "Coautores:"
+search_output = "Buscar en su producción"
+intro = "Perfiles de autores y asesores, con las variantes de cada nombre reunidas. Se busca por nombre, sin mezclar con los documentos; desde un perfil se puede preguntar dentro de su producción."
+
+[references]
+example = "Autor, título o tema de una obra citada, por ejemplo: Breiman random forests"
+summary = "{n} documentos · BM25 sobre su bibliografía · {ms} ms"
+none = "Ningún documento cita algo así."
+count = "{n} referencias"
+intro = "Documentos que citan una obra: se busca en la bibliografía extraída de cada texto completo y se muestran las referencias que coinciden."
+
+[map]
+title = "Mapa"
+none = "Este servidor no tiene meta-disciplinas."
+heading = "Mapa de meta-disciplinas"
+intro = "Grupos de palabras clave que el acervo usa para lo mismo, en español o en inglés, encontrados por el significado de los documentos y nombrados por un modelo de lenguaje. El tamaño es el número de documentos; una línea une a las que se parecen o comparten documentos. Rueda para acercar, arrastra para moverte, clic para ver una y buscar dentro de ella."
+how_made = "Cómo se hicieron"
+canvas_aria = "Grafo de meta-disciplinas"
+noscript = "El mapa necesita JavaScript; las meta-disciplinas también se eligen en Documentos."
+
+[stream]
+gone = "Esta conversación ya no está en la memoria del servidor; empieza una nueva."
+written_in = "Redactada en {s} s."
+busy = "{slow} En este momento hay demasiadas en fila. Las fuentes de abajo son el resultado de tu búsqueda; espera un par de minutos y vuelve a intentarlo."
+unavailable = "El modelo que redacta no está disponible en este momento. Las fuentes de abajo son el resultado de tu búsqueda."
+
+# Lo que usan los guiones del navegador (ui/common/*.js); las plantillas llevan {nombre}.
+[js]
+locale = "es-MX"
+busy_wait = "El servicio que redacta está ocupado en este momento. Este demo tiene recursos limitados: se vuelve a intentar en unos segundos (intento {n} de 3); no hace falta recargar la página."
+slow_default = "Este demo tiene recursos limitados."
+others_one = "Hay otra respuesta en curso"
+others_many = "Hay otras {n} respuestas en curso o en fila"
+queue_tail = "; la tuya espera su turno. Espera un poco, no hace falta recargar la página."
+connection_lost = "Se perdió la conexión mientras se redactaba la respuesta."
+docs_count = "{n} documentos"
+result_docs_one = "{k} documento de los resultados"
+result_docs_many = "{k} documentos de los resultados"
+neighbors = "Vecinas"
+lit = "Iluminadas: las {what} de los documentos {where}. "
+lit_one = "meta-disciplina"
+lit_many = "{n} meta-disciplinas"
+lit_off = "Apagar"
+where_list = "de la lista"
+where_last = "de la última pregunta"
+map_failed = "No se pudo cargar el mapa."
+pick = "Elige una meta-disciplina en el mapa para ver de qué trata, sus vecinas y buscar dentro de ella."
+ask_placeholder = "Pregunta dentro de esta meta-disciplina"
+ask_aria = "Pregunta"
+ask_button = "Buscar aquí"
+open_home = "Abrir Documentos con este filtro"

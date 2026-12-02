@@ -250,7 +250,7 @@ secciones 2.13 y 2.14 del RAG ambiental:
     filtro en Documentos) y tiene `/mapa`: el grafo (3 vecinos por centro y 3 pares con más documentos
     compartidos por nodo; 287 aristas) en canvas con D3, para navegar y buscar dentro de una meta-disciplina.
     Los nombres cambian de una corrida a otra (k-means y el modelo), así que la del 2026-11-26 (19:39) quedó como
-    la oficial (indicación del usuario): `metadisciplinas/` en el repositorio (nombres, descripciones, centros,
+    la oficial (indicación del usuario): `metadisciplines/` en el repositorio (nombres, descripciones, centros,
     grafo y vocabulario; ver su README), copia en Drive. La asignación de los documentos sale de esos centros
     (`experiments/rag_web/asigna_metadisciplinas.jl`, que reproduce la de la corrida en el 100 % de los 329,717);
     el experimento ya sólo escribe en `data/index/dense/metadisciplinas-corrida/`.

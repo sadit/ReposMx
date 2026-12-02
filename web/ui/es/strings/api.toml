@@ -1,0 +1,30 @@
+# Mensajes de la cara JSON (web/src/api.jl) y de los errores que también ven las páginas: lo que recibe quien llama.
+
+mode_must_be = "modo debe ser uno de: {list}"
+int_range = "{name} debe ser un entero entre {lo} y {hi}"
+missing_query = "falta la consulta (q)"
+query_too_long = "la consulta pasa de {max} caracteres"
+unknown_repo = "repositorio desconocido: {repo}"
+unknown_metadiscipline = "meta-disciplina desconocida: {key}"
+invalid_author = "autor inválido"
+cti_format = "cti debe ser nivel:valor (nivel: area, campo o disciplina)"
+unknown_cti_level = "nivel CTI desconocido: {level} (area, campo o disciplina)"
+no_documents_with_cti = "no hay documentos con {level} {value}"
+author_not_found = "no se encontró ese autor"
+author_without_documents = "ese autor no tiene documentos indexados"
+cti_source = "declarada por el repositorio (catálogos CTI de SECIHTI)"
+
+encoder_unavailable = "El codificador de consultas no está disponible; la búsqueda por palabras (BM25) sigue funcionando."
+step_limit = "Esta conversación llegó al límite de {max} preguntas; empieza una nueva."
+no_conversation = "Esa conversación ya no está en la memoria del servidor; empieza una nueva."
+generator_busy = "Demo con recursos limitados: hay demasiadas respuestas en fila; intenta en un par de minutos. La búsqueda sigue funcionando."
+generator_unavailable = "El modelo que redacta no está disponible; la búsqueda sigue funcionando."
+internal_error = "Error interno."
+
+no_generator = "este servidor se levantó sin generador: sólo /api/search"
+no_metadisciplines = "este servidor no tiene meta-disciplinas"
+
+# Consultas con las que arranca el servicio para calentar las rutas (en el idioma del acervo)
+warmup_query = "agua"
+warmup_author = "garcia"
+warmup_references = "redes neuronales"

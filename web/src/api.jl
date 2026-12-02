@@ -1,254 +1,261 @@
-# La cara JSON: el contrato para cualquier cliente que no sea la interfaz web. Las páginas de paginas.jl llaman
-# a las mismas funciones de acervo.jl, no a estas rutas. Ninguna respuesta lleva rutas de archivos de nuestra
-# copia; el texto de las partes del texto completo sale sólo si el servicio se levantó con REPOSMX_MOSTRAR_TEXTO=1.
+# The JSON face: the contract for any client that is not the web interface. The pages of pages.jl call the same
+# functions of corpus_store.jl, not these routes. No answer carries paths of files of our copy; the text of the
+# full-text parts comes out only if the service was started with REPOSMX_SHOW_TEXT=1. What a client reads in an error
+# comes from ui/<lang>/strings/api.toml.
 
-const MAX_CONSULTA = 1000       # caracteres
+const MAX_QUERY = 1000       # characters
 const MAX_K = 50
 
-struct ErrorPeticion <: Exception
+struct RequestError <: Exception
     msg::String
 end
 
-struct Peticion
+struct SearchRequest
     q::String
-    modo::Symbol
+    mode::Symbol
     repo::String
-    cti::Union{Nothing,Pair{String,String}}   # nivel => valor de la clasificación CTI
-    meta::String            # clave de la meta-disciplina ("" = sin filtro)
-    autor::String           # id consolidado del autor en cuya producción se busca ("" = en todo)
+    cti::Union{Nothing,Pair{String,String}}   # level => value of the CTI classification
+    meta::String            # key of the metadiscipline ("" = no filter)
+    author::String          # consolidated id of the author in whose output to search ("" = in everything)
     k::Int
-    por_documento::Int
-    conv::String            # la conversación que se sigue ("" = una nueva)
+    per_document::Int
+    conv::String            # the conversation being followed ("" = a new one)
 end
 
-pares(req::HTTP.Request) = URIs.queryparampairs(URI(req.target))
+# Names the query parameters had before the translation: old links and clients keep working. (`vista` is the page
+# parameter that chooses between the two forms of the home page; its value `alternativa` is read by pages.jl.)
+const QUERY_ALIASES = Dict("modo" => "mode", "autor" => "author", "por_documento" => "per_document", "paso" => "step", "vista" => "view")
 
-function entero(v::AbstractString, nombre, rango)
+query_pairs(req::HTTP.Request) = [get(QUERY_ALIASES, k, k) => v for (k, v) in URIs.queryparampairs(URI(req.target))]
+
+function int_param(v::AbstractString, name, range)
     n = tryparse(Int, strip(v))
-    (n === nothing || !(n in rango)) && throw(ErrorPeticion("$nombre debe ser un entero entre $(first(rango)) y $(last(rango))"))
+    (n === nothing || !(n in range)) && throw(RequestError(t("api.int_range"; name, lo=first(range), hi=last(range))))
     n
 end
 
-"Lee y valida `q`, `modo`, `repo`, `autor`, `k`, `por_documento` y `conv`; `sin_consulta` admite `q` vacía (para listar)."
-function peticion(req::HTTP.Request, s; k_def::Int=10, sin_consulta::Bool=false)
-    q, repo, autor, k, pd, conv = "", "", "", k_def, 2, ""
+"Reads and validates `q`, `mode`, `repo`, `cti`, `meta`, `author`, `k`, `per_document` and `conv` (the old Spanish names are accepted too); `no_query` admits an empty `q` (for listing)."
+function parse_request(req::HTTP.Request, s; k_def::Int=10, no_query::Bool=false)
+    q, repo, author, k, pd, conv = "", "", "", k_def, 2, ""
     cti, meta = nothing, ""
-    modo = first(modos(s.acervo))
-    for (llave, v) in pares(req)
-        if llave == "q"
+    mode = first(modes(s.store))
+    for (key, v) in query_pairs(req)
+        if key == "q"
             q = String(strip(v))
-        elseif llave == "modo"
-            modo = Symbol(v)
-            modo in modos(s.acervo) || throw(ErrorPeticion("modo debe ser uno de: " * join(modos(s.acervo), ", ")))
-        elseif llave == "repo"
+        elseif key == "mode"
+            v == "densa" && (v = "dense")                # the old name of the mode
+            mode = Symbol(v)
+            mode in modes(s.store) || throw(RequestError(t("api.mode_must_be"; list=join(modes(s.store), ", "))))
+        elseif key == "repo"
             repo = String(strip(v))
-        elseif llave == "autor"
-            autor = String(strip(v))
-        elseif llave == "cti" && !isempty(strip(v))
-            cti = cti_de(s, v)
-        elseif llave == "meta" && !isempty(strip(v))
+        elseif key == "author"
+            author = String(strip(v))
+        elseif key == "cti" && !isempty(strip(v))
+            cti = cti_from(s, v)
+        elseif key == "meta" && !isempty(strip(v))
             meta = String(strip(v))
-            haskey(s.acervo.meta_docs, meta) || throw(ErrorPeticion("meta-disciplina desconocida: $meta"))
-        elseif llave == "k"
-            k = entero(v, "k", 1:MAX_K)
-        elseif llave == "por_documento"
-            pd = entero(v, "por_documento", 0:MAX_K)
-        elseif llave == "conv"
+            haskey(s.store.meta_docs, meta) || throw(RequestError(t("api.unknown_metadiscipline"; key=meta)))
+        elseif key == "k"
+            k = int_param(v, "k", 1:MAX_K)
+        elseif key == "per_document"
+            pd = int_param(v, "per_document", 0:MAX_K)
+        elseif key == "conv"
             conv = String(strip(v))
         end
     end
-    isempty(q) && !sin_consulta && throw(ErrorPeticion("falta la consulta (q)"))
-    length(q) > MAX_CONSULTA && throw(ErrorPeticion("la consulta pasa de $MAX_CONSULTA caracteres"))
-    (isempty(repo) || repo in s.acervo.repos) || throw(ErrorPeticion("repositorio desconocido: $repo"))
-    length(autor) > 200 && throw(ErrorPeticion("autor inválido"))
-    Peticion(q, modo, repo, cti, meta, autor, k, pd, conv)
+    isempty(q) && !no_query && throw(RequestError(t("api.missing_query")))
+    length(q) > MAX_QUERY && throw(RequestError(t("api.query_too_long"; max=MAX_QUERY)))
+    (isempty(repo) || repo in s.store.repos) || throw(RequestError(t("api.unknown_repo"; repo)))
+    length(author) > 200 && throw(RequestError(t("api.invalid_author")))
+    SearchRequest(q, mode, repo, cti, meta, author, k, pd, conv)
 end
 
-"`nivel:valor` (por ejemplo `disciplina:CIENCIA DE LOS ORDENADORES`) a `nivel => valor`, validado contra el acervo."
-function cti_de(s, v::AbstractString)
+"`level:value` (for example `disciplina:CIENCIA DE LOS ORDENADORES`) to `level => value`, validated against the store. (The levels and the values are data.)"
+function cti_from(s, v::AbstractString)
     i = findfirst(':', v)
-    i === nothing && throw(ErrorPeticion("cti debe ser nivel:valor (nivel: area, campo o disciplina)"))
-    nivel, valor = String(strip(v[1:prevind(v, i)])), String(strip(v[nextind(v, i):end]))
-    vals = Dict(s.acervo.cti)
-    haskey(vals, nivel) || throw(ErrorPeticion("nivel CTI desconocido: $nivel (area, campo o disciplina)"))
-    any(x -> x.name == valor, vals[nivel]) || throw(ErrorPeticion("no hay documentos con $nivel $valor"))
-    nivel => valor
+    i === nothing && throw(RequestError(t("api.cti_format")))
+    level, value = String(strip(v[1:prevind(v, i)])), String(strip(v[nextind(v, i):end]))
+    vals = Dict(s.store.cti)
+    haskey(vals, level) || throw(RequestError(t("api.unknown_cti_level"; level)))
+    any(x -> x.name == value, vals[level]) || throw(RequestError(t("api.no_documents_with_cti"; level, value)))
+    level => value
 end
 
-"El autor de la petición, o `nothing`; lanza `ErrorPeticion` si no se encuentra."
-function autor_de(s, ref::AbstractString)
+"The request's author, or `nothing`; throws `RequestError` if not found."
+function author_of(s, ref::AbstractString)
     isempty(ref) && return nothing
-    a = autor(s.acervo, ref)
-    a === nothing && throw(ErrorPeticion("no se encontró ese autor"))
-    isempty(a.documentos) && throw(ErrorPeticion("ese autor no tiene documentos indexados"))
+    a = author(s.store, ref)
+    a === nothing && throw(RequestError(t("api.author_not_found")))
+    isempty(a.documents) && throw(RequestError(t("api.author_without_documents")))
     a
 end
 
-"Corre la búsqueda con el cupo del servicio y deja un renglón en la bitácora, sin el texto de la consulta."
-function responde(s, p::Peticion)
-    t = @elapsed r = Base.acquire(s.cupo) do
-        busca(s.acervo, p.q; modo=p.modo, repo=p.repo, cti=p.cti, meta=p.meta, autor=autor_de(s, p.autor), k=p.k, por_documento=p.por_documento)
+"Runs the search with the service's slots and leaves a line in the log, without the query text."
+function run_search(s, p::SearchRequest)
+    secs = @elapsed r = Base.acquire(s.slots) do
+        search(s.store, p.q; mode=p.mode, repo=p.repo, cti=p.cti, meta=p.meta, author=author_of(s, p.author), k=p.k, per_document=p.per_document)
     end
-    bitacora("busca modo=", p.modo, isempty(p.autor) ? "" : " autor", " k=", p.k, " resultados=", length(r.resultados), " ms=", round(Int, 1000t))
+    log_line("search mode=", p.mode, isempty(p.author) ? "" : " author", " k=", p.k, " results=", length(r.results), " ms=", round(Int, 1000secs))
     r
 end
 
 """
-El paso siguiente de una conversación: sigue la de `p.conv` o empieza una; busca la pregunta (sola: las
-anteriores no entran en la búsqueda) y añade el paso. Devuelve la conversación y el número del paso.
+The next step of a conversation: follows `p.conv`'s or starts one; searches the question (alone: the previous ones do
+not enter the search) and adds the step. Returns the conversation and the number of the step.
 """
-function paso_nuevo!(s, p::Peticion)
-    cs = s.convs
+function new_step!(s, p::SearchRequest)
+    cs = s.conversations
     c = nothing
     if !isempty(p.conv)
-        c = viva(cs, p.conv)
-        c === nothing && throw(SinConversacion())
-        length(c.pasos) >= cs.max_pasos && throw(LimiteDePasos(cs.max_pasos))        # antes de buscar
+        c = live_conversation(cs, p.conv)
+        c === nothing && throw(NoConversation())
+        length(c.steps) >= cs.max_steps && throw(StepLimit(cs.max_steps))        # before searching
     end
-    r = responde(s, p)
-    c === nothing && (c = nueva!(cs))
-    c, agrega!(cs, c, Paso(r))
+    r = run_search(s, p)
+    c === nothing && (c = new_conversation!(cs))
+    c, add_step!(cs, c, Step(r))
 end
 
-bitacora(xs...) = (println(Dates.format(now(), "yyyy-mm-dd HH:MM:SS"), " ", xs...); flush(stdout))
+"A line in the server log: the time and what is given. (Also, with an `Answer`, one line per written answer.)"
+log_line(xs...) = (println(Dates.format(now(), "yyyy-mm-dd HH:MM:SS"), " ", xs...); flush(stdout))
 
-"Un renglón en la bitácora por redacción, sin el texto de la consulta ni el de la respuesta."
-function anota(r::Redaccion, segundos, paso::Int=1)
-    bitacora("redacta paso=", paso, " leidos=", r.leidos, r.de_memoria ? " de memoria" :
-             string(" tokens=", get(r.tokens, "prompt", 0), "+", get(r.tokens, "respuesta", 0), " cache=", get(r.tokens, "cache", 0),
-                    " espera=", round(Int, r.ms["espera"]), " lee=", round(Int, r.ms["lee"]), " escribe=", round(Int, r.ms["escribe"])),
-             " ms=", round(Int, 1000 * segundos))
+"One line in the log per written answer, without the query text or the answer's."
+function log_line(r::Answer, seconds, step::Int=1)
+    log_line("answer step=", step, " read=", r.read, r.cached ? " cached" :
+             string(" tokens=", get(r.tokens, "prompt", 0), "+", get(r.tokens, "completion", 0), " cached=", get(r.tokens, "cached", 0),
+                    " wait=", round(Int, r.ms["wait"]), " read=", round(Int, r.ms["read"]), " write=", round(Int, r.ms["write"])),
+             " ms=", round(Int, 1000 * seconds))
 end
 
-redondea(x::Nothing) = nothing
-redondea(x::Real) = round(Float64(x); digits=4)
+round4(x::Nothing) = nothing
+round4(x::Real) = round(Float64(x); digits=4)
 
-como_dict(s, r::Resultado) = Dict{String,Any}(
-    "repo" => r.repo, "parte" => r.doc_id, "documento" => r.documento, "seccion" => r.seccion,
-    "puntaje" => redondea(r.puntaje), "similitud" => redondea(r.similitud), "bm25" => redondea(r.bm25),
-    "titulo" => r.titulo, "cita" => r.cita, "liga" => r.liga, "resumen" => r.resumen,
-    "texto" => (publico(r) || s.mostrar_texto) ? r.texto : nothing)
+as_dict(s, r::Result) = Dict{String,Any}(
+    "repo" => r.repo, "part" => r.doc_id, "document" => r.document, "section" => r.section,
+    "score" => round4(r.score), "similarity" => round4(r.similarity), "bm25" => round4(r.bm25),
+    "title" => r.title, "citation" => r.citation, "link" => r.link, "abstract" => r.abstract,
+    "text" => (is_public(r) || s.show_text) ? r.text : nothing)
 
-como_dict(s, a::Autor) = Dict{String,Any}("id" => a.id, "nombre" => a.nombre, "documentos" => length(a.documentos))
-como_dict(s, ::Nothing) = nothing
+as_dict(s, a::Author) = Dict{String,Any}("id" => a.id, "name" => a.name, "documents" => length(a.documents))
+as_dict(s, ::Nothing) = nothing
 
-cti_dict(c) = c === nothing ? nothing : Dict("nivel" => first(c), "valor" => last(c), "fuente" => "declarada por el repositorio (catálogos CTI de SECIHTI)")
+cti_dict(c) = c === nothing ? nothing : Dict("level" => first(c), "value" => last(c), "source" => t("api.cti_source"))
 
-meta_dict(s, m) = isempty(m) ? nothing : Dict("clave" => m, "nombre" => nombre_meta(s.acervo, m))
+metadiscipline_dict(s, m) = isempty(m) ? nothing : Dict("key" => m, "name" => metadiscipline_name(s.store, m))
 
-como_dict(s, r::Respuesta) = Dict{String,Any}(
-    "consulta" => r.consulta, "modo" => String(r.modo), "repo" => r.repo, "cti" => cti_dict(r.cti), "metadisciplina" => meta_dict(s, r.meta), "autor" => como_dict(s, r.autor),
-    "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "resultados" => [como_dict(s, x) for x in r.resultados])
+as_dict(s, r::SearchResponse) = Dict{String,Any}(
+    "query" => r.query, "mode" => String(r.mode), "repo" => r.repo, "cti" => cti_dict(r.cti), "metadiscipline" => metadiscipline_dict(s, r.meta), "author" => as_dict(s, r.author),
+    "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "results" => [as_dict(s, x) for x in r.results])
 
-como_dict(s, r::Redaccion) = Dict{String,Any}(
-    "texto" => r.texto, "fragmentos_leidos" => r.leidos, "citados" => r.citados, "de_memoria" => r.de_memoria, "sugerencias" => r.sugerencias,
+as_dict(s, r::Answer) = Dict{String,Any}(
+    "text" => r.text, "fragments_read" => r.read, "cited" => r.cited, "cached" => r.cached, "suggestions" => r.suggestions,
     "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "tokens" => r.tokens)
 
-como_dict(s, p::Paso) = Dict{String,Any}(
-    "consulta" => p.consulta, "modo" => String(p.modo), "repo" => p.repo, "cti" => cti_dict(p.cti), "metadisciplina" => meta_dict(s, p.meta), "autor" => como_dict(s, p.autor),
-    "ms" => Dict(k => round(v; digits=1) for (k, v) in p.ms), "resultados" => [como_dict(s, x) for x in p.resultados],
-    "respuesta" => como_dict(s, p.respuesta))
+as_dict(s, p::Step) = Dict{String,Any}(
+    "query" => p.query, "mode" => String(p.mode), "repo" => p.repo, "cti" => cti_dict(p.cti), "metadiscipline" => metadiscipline_dict(s, p.meta), "author" => as_dict(s, p.author),
+    "ms" => Dict(k => round(v; digits=1) for (k, v) in p.ms), "results" => [as_dict(s, x) for x in p.results],
+    "answer" => as_dict(s, p.answer))
 
-fallo(msg, status) = Oxygen.json(Dict("error" => msg); status)
+fail(msg, status) = Oxygen.json(Dict("error" => msg); status)
 
-"Envuelve una ruta: los errores de la petición son 400, los del codificador 503 y lo demás 500 sin detalle."
-function cuida(f, en_error=fallo)
+"Wraps a route: request errors are 400, the encoder's 503 and anything else 500 without detail."
+function guarded(f, on_error=fail)
     function (req::HTTP.Request)
         try
             f(req)
         catch e
-            e isa ErrorPeticion && return en_error(e.msg, 400)
-            e isa ErrorCodificador && return en_error("El codificador de consultas no está disponible; la búsqueda por palabras (BM25) sigue funcionando.", 503)
-            e isa LimiteDePasos && return en_error("Esta conversación llegó al límite de $(e.max) preguntas; empieza una nueva.", 409)
-            e isa SinConversacion && return en_error("Esa conversación ya no está en la memoria del servidor; empieza una nueva.", 404)
-            e isa GeneradorOcupado && return en_error("Demo con recursos limitados: hay demasiadas respuestas en fila; intenta en un par de minutos. La búsqueda sigue funcionando.", 503)
-            e isa ErrorGenerador && return en_error("El modelo que redacta no está disponible; la búsqueda sigue funcionando.", 503)
-            @error "error en una ruta" ruta = first(split(req.target, '?')) exception = (e, catch_backtrace())
-            en_error("Error interno.", 500)
+            e isa RequestError && return on_error(e.msg, 400)
+            e isa EncoderError && return on_error(t("api.encoder_unavailable"), 503)
+            e isa StepLimit && return on_error(t("api.step_limit"; max=e.max), 409)
+            e isa NoConversation && return on_error(t("api.no_conversation"), 404)
+            e isa GeneratorBusy && return on_error(t("api.generator_busy"), 503)
+            e isa GeneratorError && return on_error(t("api.generator_unavailable"), 503)
+            @error "error in a route" route = first(split(req.target, '?')) exception = (e, catch_backtrace())
+            on_error(t("api.internal_error"), 500)
         end
     end
 end
 
-api_buscar(req::HTTP.Request) = (s = SERVICIO[]; Oxygen.json(como_dict(s, responde(s, peticion(req, s)))))
+api_search(req::HTTP.Request) = (s = SERVICE[]; Oxygen.json(as_dict(s, run_search(s, parse_request(req, s)))))
 
 """
-Un paso de conversación completo: la búsqueda y la respuesta redactada (`respuesta`). Sin `conv` empieza una
-conversación; la respuesta trae `conv` y `paso` para seguirla. Espera a que termine. La página no usa esta ruta
-sino el flujo de `/redaccion`.
+A whole conversation step: the search and the written answer (`answer`). Without `conv` it starts a conversation; the
+reply carries `conv` and `step` to follow it. It waits for the end. The page does not use this route but the stream of
+`/answer-stream`.
 """
-function api_responder(req::HTTP.Request)
-    s = SERVICIO[]
-    s.gen === nothing && return fallo("este servidor se levantó sin generador: sólo /api/buscar", 503)
-    c, n = paso_nuevo!(s, peticion(req, s))
-    p = c.pasos[n]
-    d = como_dict(s, p)
-    d["conv"], d["paso"], d["pasos_max"] = c.id, n, s.convs.max_pasos
-    d["primer_fragmento"] = antes(c, n) + 1
-    if !isempty(p.resultados)
-        t = @elapsed red = redacta(s.gen, p.consulta, p.resultados; base=antes(c, n), historia=historia(s.convs, c, n),
-                                   proponer=n < s.convs.max_pasos)
-        fija!(s.convs, p, red)
-        anota(red, t, n)
-        d["respuesta"] = como_dict(s, red)
+function api_answer(req::HTTP.Request)
+    s = SERVICE[]
+    s.generator === nothing && return fail(t("api.no_generator"), 503)
+    c, n = new_step!(s, parse_request(req, s))
+    p = c.steps[n]
+    d = as_dict(s, p)
+    d["conv"], d["step"], d["max_steps"] = c.id, n, s.conversations.max_steps
+    d["first_fragment"] = fragments_before(c, n) + 1
+    if !isempty(p.results)
+        secs = @elapsed ans = write_answer(s.generator, p.query, p.results; base=fragments_before(c, n), history=history(s.conversations, c, n),
+                                           suggest=n < s.conversations.max_steps)
+        set_answer!(s.conversations, p, ans)
+        log_line(ans, secs, n)
+        d["answer"] = as_dict(s, ans)
     end
     Oxygen.json(d)
 end
 
-function api_conversacion(req::HTTP.Request)
-    s = SERVICIO[]
-    c = viva(s.convs, get(Dict(pares(req)), "id", ""))
-    c === nothing && throw(SinConversacion())
-    Oxygen.json(Dict{String,Any}("pasos_max" => s.convs.max_pasos, "pasos" => [como_dict(s, p) for p in c.pasos]))
+function api_conversation(req::HTTP.Request)
+    s = SERVICE[]
+    c = live_conversation(s.conversations, get(Dict(query_pairs(req)), "id", ""))
+    c === nothing && throw(NoConversation())
+    Oxygen.json(Dict{String,Any}("max_steps" => s.conversations.max_steps, "steps" => [as_dict(s, p) for p in c.steps]))
 end
 
-function consulta_lista(req, s)
-    d = Dict(pares(req))
+function list_query(req, s)
+    d = Dict(query_pairs(req))
     q = String(strip(get(d, "q", "")))
-    isempty(q) && throw(ErrorPeticion("falta la consulta (q)"))
-    length(q) > MAX_CONSULTA && throw(ErrorPeticion("la consulta pasa de $MAX_CONSULTA caracteres"))
+    isempty(q) && throw(RequestError(t("api.missing_query")))
+    length(q) > MAX_QUERY && throw(RequestError(t("api.query_too_long"; max=MAX_QUERY)))
     repo = String(strip(get(d, "repo", "")))
-    (isempty(repo) || repo in s.acervo.repos) || throw(ErrorPeticion("repositorio desconocido: $repo"))
-    q, repo, entero(get(d, "k", "20"), "k", 1:MAX_K)
+    (isempty(repo) || repo in s.store.repos) || throw(RequestError(t("api.unknown_repo"; repo)))
+    q, repo, int_param(get(d, "k", "20"), "k", 1:MAX_K)
 end
 
-function api_autores(req::HTTP.Request)
-    s = SERVICIO[]
-    q, repo, k = consulta_lista(req, s)
-    autores, ms = Base.acquire(() -> busca_autores(s.acervo, q; repo, k), s.cupo)
-    Oxygen.json(Dict("consulta" => q, "repo" => repo, "ms" => round(ms; digits=1), "autores" => [Dict(
-        "id" => a["consolidated_id"], "nombre" => a["name"], "documentos" => a["doc_count"], "repos" => a["repos"],
-        "palabras_clave" => first(a["keywords"], 12), "coautores" => first(a["coauthors"], 12), "bm25" => redondea(a["score"])) for a in autores]))
+function api_authors(req::HTTP.Request)
+    s = SERVICE[]
+    q, repo, k = list_query(req, s)
+    authors, ms = Base.acquire(() -> search_authors(s.store, q; repo, k), s.slots)
+    Oxygen.json(Dict("query" => q, "repo" => repo, "ms" => round(ms; digits=1), "authors" => [Dict(
+        "id" => a["consolidated_id"], "name" => a["name"], "documents" => a["doc_count"], "repos" => a["repos"],
+        "keywords" => first(a["keywords"], 12), "coauthors" => first(a["coauthors"], 12), "bm25" => round4(a["score"])) for a in authors]))
 end
 
-function api_referencias(req::HTTP.Request)
-    s = SERVICIO[]
-    q, repo, k = consulta_lista(req, s)
-    docs, ms = Base.acquire(() -> busca_referencias(s.acervo, q; repo, k), s.cupo)
-    Oxygen.json(Dict("consulta" => q, "repo" => repo, "ms" => round(ms; digits=1), "documentos" => [Dict(
-        "documento" => d.documento, "titulo" => d.titulo, "cita" => d.cita, "liga" => d.liga, "referencias" => d.total,
-        "coinciden" => d.coinciden, "bm25" => redondea(d.bm25)) for d in docs]))
+function api_references(req::HTTP.Request)
+    s = SERVICE[]
+    q, repo, k = list_query(req, s)
+    docs, ms = Base.acquire(() -> search_references(s.store, q; repo, k), s.slots)
+    Oxygen.json(Dict("query" => q, "repo" => repo, "ms" => round(ms; digits=1), "documents" => [Dict(
+        "document" => d.document, "title" => d.title, "citation" => d.citation, "link" => d.link, "references" => d.total,
+        "matching" => d.matching, "bm25" => round4(d.bm25)) for d in docs]))
 end
 
-api_colecciones(req::HTTP.Request) = (s = SERVICIO[]; Oxygen.json(Dict(
-    "colecciones" => ["documentos", "autores", "referencias"],
-    "modos_documentos" => String.(collect(modos(s.acervo))),
-    "repos" => s.acervo.repos,
-    "cti" => Dict(n => [Dict("valor" => x.name, "documentos" => x.items) for x in v] for (n, v) in s.acervo.cti),
-    "generador" => s.gen === nothing ? nothing : s.gen.nombre, "pasos_max" => s.convs.max_pasos)))
+api_collections(req::HTTP.Request) = (s = SERVICE[]; Oxygen.json(Dict(
+    "collections" => ["documents", "authors", "references"],
+    "document_modes" => String.(collect(modes(s.store))),
+    "repos" => s.store.repos,
+    "cti" => Dict(n => [Dict("value" => x.name, "documents" => x.items) for x in v] for (n, v) in s.store.cti),
+    "generator" => s.generator === nothing ? nothing : s.generator.name, "max_steps" => s.conversations.max_steps)))
 
-"El grafo de las meta-disciplinas (nodos con nombre, descripción, palabras y documentos; aristas por cercanía y documentos compartidos)."
-function api_metadisciplinas(req::HTTP.Request)
-    g = SERVICIO[].acervo.grafo
-    g === nothing && return fallo("este servidor no tiene meta-disciplinas", 404)
+"The graph of the metadisciplines (nodes with name, description, words and documents; edges by closeness and shared documents). Its fields are the file's, as they are."
+function api_metadisciplines(req::HTTP.Request)
+    g = SERVICE[].store.graph
+    g === nothing && return fail(t("api.no_metadisciplines"), 404)
     Oxygen.json(g)
 end
 
-function api_salud(req::HTTP.Request)
-    s = SERVICIO[]
-    Oxygen.json(Dict("estado" => "arriba", "desde" => string(s.arranque), "julia" => string(VERSION),
-                     "denso" => tiene_denso(s.acervo), "partes" => s.acervo.unidades, "documentos_densos" => s.acervo.documentos,
-                     "generador" => s.gen === nothing ? nothing :
-                                    Dict("modelo" => s.gen.modelo, "fragmentos" => s.gen.fragmentos, "a_la_vez" => s.gen.a_la_vez,
-                                         "en_fila" => s.gen.fila[], "sugerencias" => s.gen.sugerencias),
-                     "conversaciones" => Dict("vivas" => lock(() -> length(s.convs.vivas), s.convs.candado), "pasos_max" => s.convs.max_pasos)))
+function api_health(req::HTTP.Request)
+    s = SERVICE[]
+    Oxygen.json(Dict("status" => "up", "since" => string(s.started), "julia" => string(VERSION),
+                     "dense" => has_dense(s.store), "units" => s.store.units, "dense_documents" => s.store.documents,
+                     "generator" => s.generator === nothing ? nothing :
+                                    Dict("model" => s.generator.model, "fragments" => s.generator.fragments, "concurrent" => s.generator.concurrent,
+                                         "queued" => s.generator.queue[], "suggestions" => s.generator.suggestions),
+                     "conversations" => Dict("live" => lock(() -> length(s.conversations.live), s.conversations.lock), "max_steps" => s.conversations.max_steps)))
 end

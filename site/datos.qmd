@@ -11,7 +11,7 @@ la última cosecha completa), y descarga el documento cuando la página del regi
 texto.
 
 ```{=html}
-<p class="nota">Las cifras son del corpus al 26 de noviembre de 2026; las calcula <code>sitio/genera.py</code>.</p>
+<p class="nota">Las cifras son del corpus al 26 de noviembre de 2026; las calcula <code>site/genera.py</code>.</p>
 ```
 
 | Qué | Cantidad |

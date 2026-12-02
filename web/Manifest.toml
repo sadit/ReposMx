@@ -2,7 +2,7 @@
 
 julia_version = "1.13.3"
 manifest_format = "2.1"
-project_hash = "42eb17aa3d36ce32152d69f2bdbb45b28f525604"
+project_hash = "d33118e001bf94bd3e94141c5fd6be57d0c15590"
 
 [[deps.AbstractTrees]]
 git-tree-sha1 = "2d9c9a55f9c93e8887ad391fbae72f8ef55e1177"
@@ -747,7 +747,7 @@ uuid = "b7f9d8a1-4321-4f12-9876-123456789abc"
 version = "0.2.0"
 
 [[deps.ReposMxWeb]]
-deps = ["Dates", "HTTP", "JSON", "Oxygen", "ReposMx", "SHA", "SimilaritySearch", "SimilaritySearchEngine", "URIs", "Unicode"]
+deps = ["Dates", "HTTP", "JSON", "Oxygen", "ReposMx", "SHA", "SimilaritySearch", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
 path = "."
 uuid = "5d0c8f1e-7a42-4b6e-9c1d-3f2a8e6b9d47"
 version = "0.1.0"

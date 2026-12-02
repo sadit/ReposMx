@@ -1,16 +1,17 @@
-/* Fuente de la hoja de estilo; la que se sirve es estaticos/estilo.css y se genera con ./estilo.sh
-   (Tailwind toma las clases que aparecen en src/paginas.jl).
+/* Source of the style sheet; the one that is served is style.css (in this folder) and it is generated with ./style.sh
+   (Tailwind takes the classes that appear in src/pages.jl and in the scripts of the map).
 
-   Los colores son tokens: src/paginas.jl usa bg-fondo, text-tenue, border-borde, ... y cada tema les da valor.
-   Cuatro temas para probar y decidir (indicación del usuario, 2026-11-26): Solarized claro y oscuro (la paleta
-   de Ethan Schoonover, con los acentos de texto un poco más oscuros en el claro para que se lean), pizarra (la
-   escala slate de Tailwind, oscura) y clásico (los colores de AmbientalWeb). Sin elección es pizarra
-   (src/paginas.jl la pone en <html data-tema>); «Automático» quita data-tema y sigue al sistema. */
+   The colors are tokens: src/pages.jl uses bg-fondo, text-tenue, border-borde, ... and each theme gives them a value.
+   Four themes to try and decide (user's indication, 2026-11-26): light and dark Solarized (Ethan Schoonover's
+   palette, with the text accents a little darker in the light one so that they read), slate (Tailwind's slate scale,
+   dark) and classic (the colors of AmbientalWeb). With no choice it is slate (src/pages.jl puts it in
+   <html data-theme>); "Auto" removes data-theme and follows the system. The theme names (pizarra, sol-claro,
+   sol-oscuro, clasico) and the color token names are shared with the other demos. */
 @import "tailwindcss" source(none);
-@source "./src/paginas.jl";
-@source "./estaticos/mapa.js";
-@source "./estaticos/grafo.js";
-@source "./estaticos/selector.js";
+@source "../../src/pages.jl";
+@source "./map.js";
+@source "./graph.js";
+@source "./selector.js";
 
 @theme inline {
   --color-fondo: var(--t-fondo);
@@ -32,9 +33,9 @@
 }
 
 /* Solarized: base03 #002b36, base02 #073642, base01 #586e75, base00 #657b83, base0 #839496, base1 #93a1a1,
-   base2 #eee8d5, base3 #fdf6e3; amarillo #b58900, naranja #cb4b16, rojo #dc322f, magenta #d33682,
-   violeta #6c71c4, azul #268bd2, cian #2aa198, verde #859900. */
-:root, [data-tema="sol-claro"] {
+   base2 #eee8d5, base3 #fdf6e3; yellow #b58900, orange #cb4b16, red #dc322f, magenta #d33682,
+   violet #6c71c4, blue #268bd2, cyan #2aa198, green #859900. */
+:root, [data-theme="sol-claro"] {
   color-scheme: light;
   --t-fondo: #fdf6e3; --t-superficie: #fffbef; --t-texto: #586e75; --t-fuerte: #073642; --t-tenue: #657b83;
   --t-borde: #e4dcc4; --t-liga: #1f6ea8; --t-acento: #6c71c4; --t-realce: #eee8d5;
@@ -42,7 +43,7 @@
   --t-aviso-fondo: #f7ecd0; --t-aviso-texto: #8a4b0f; --t-aviso-borde: #e0c27a;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-tema]) {
+  :root:not([data-theme]) {
     color-scheme: dark;
     --t-fondo: #002b36; --t-superficie: #073642; --t-texto: #93a1a1; --t-fuerte: #eee8d5; --t-tenue: #839496;
     --t-borde: #0f4b59; --t-liga: #4aa3e0; --t-acento: #2aa198; --t-realce: #0a3d4a;
@@ -50,23 +51,23 @@
     --t-aviso-fondo: #3a2c08; --t-aviso-texto: #e8c35c; --t-aviso-borde: #6b5413;
   }
 }
-[data-tema="sol-oscuro"] {
+[data-theme="sol-oscuro"] {
   color-scheme: dark;
   --t-fondo: #002b36; --t-superficie: #073642; --t-texto: #93a1a1; --t-fuerte: #eee8d5; --t-tenue: #839496;
   --t-borde: #0f4b59; --t-liga: #4aa3e0; --t-acento: #2aa198; --t-realce: #0a3d4a;
   --t-barra: #073642; --t-sobre-barra: #eee8d5; --t-boton: #268bd2; --t-sobre-boton: #fdf6e3;
   --t-aviso-fondo: #3a2c08; --t-aviso-texto: #e8c35c; --t-aviso-borde: #6b5413;
 }
-/* La escala slate de Tailwind, oscura, con sky para ligas. */
-[data-tema="pizarra"] {
+/* Tailwind's slate scale, dark, with sky for links. */
+[data-theme="pizarra"] {
   color-scheme: dark;
   --t-fondo: #0f172a; --t-superficie: #1e293b; --t-texto: #cbd5e1; --t-fuerte: #f1f5f9; --t-tenue: #94a3b8;
   --t-borde: #334155; --t-liga: #38bdf8; --t-acento: #7dd3fc; --t-realce: #172554;
   --t-barra: #020617; --t-sobre-barra: #e2e8f0; --t-boton: #0284c7; --t-sobre-boton: #f8fafc;
   --t-aviso-fondo: #422006; --t-aviso-texto: #fcd34d; --t-aviso-borde: #78350f;
 }
-/* Los colores de AmbientalWeb: azul marino, fondo casi blanco, escala stone. */
-[data-tema="clasico"] {
+/* The colors of AmbientalWeb: navy blue, almost white background, stone scale. */
+[data-theme="clasico"] {
   color-scheme: light;
   --t-fondo: #fcfcfb; --t-superficie: #ffffff; --t-texto: #44403c; --t-fuerte: #1c1917; --t-tenue: #78716c;
   --t-borde: #e7e5e4; --t-liga: #1c5cab; --t-acento: #0d366b; --t-realce: #eef3fa;
@@ -76,5 +77,5 @@
 
 [x-cloak] { display: none !important; }
 
-/* Las citas [n] de la respuesta redactada las arma estaticos/redaccion.js, así que su clase va aquí. */
-.cita { @apply text-liga underline decoration-dotted underline-offset-2 hover:text-acento; }
+/* The citations [n] of the written answer are built by answer.js, so their class goes here. */
+.cite { @apply text-liga underline decoration-dotted underline-offset-2 hover:text-acento; }
