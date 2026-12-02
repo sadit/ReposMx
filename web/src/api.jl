@@ -223,8 +223,8 @@ function api_authors(req::HTTP.Request)
     q, repo, k = list_query(req, s)
     authors, ms = Base.acquire(() -> search_authors(s.store, q; repo, k), s.slots)
     Oxygen.json(Dict("query" => q, "repo" => repo, "ms" => round(ms; digits=1), "authors" => [Dict(
-        "id" => a["consolidated_id"], "name" => a["name"], "documents" => a["doc_count"], "repos" => a["repos"],
-        "keywords" => first(a["keywords"], 12), "coauthors" => first(a["coauthors"], 12), "bm25" => round4(a["score"])) for a in authors]))
+        "id" => dget(a, "author.id"), "name" => dget(a, "author.name"), "documents" => dget(a, "author.documents"), "repos" => dget(a, "author.repos"),
+        "keywords" => first(dget(a, "author.keywords"), 12), "coauthors" => first(dget(a, "author.coauthors"), 12), "bm25" => round4(dget(a, "author.score"))) for a in authors]))
 end
 
 function api_references(req::HTTP.Request)
@@ -243,11 +243,11 @@ api_collections(req::HTTP.Request) = (s = SERVICE[]; Oxygen.json(Dict(
     "cti" => Dict(n => [Dict("value" => x.name, "documents" => x.items) for x in v] for (n, v) in s.store.cti),
     "generator" => s.generator === nothing ? nothing : s.generator.name, "max_steps" => s.conversations.max_steps)))
 
-"The graph of the metadisciplines (nodes with name, description, words and documents; edges by closeness and shared documents). Its fields are the file's, as they are."
+"The graph of the metadisciplines: `nodes` (id, name, name_en, description, color, documents, words, position) and `links` (source, target, similarity, shared, jaccard), with the code's names (project.jl maps the file's)."
 function api_metadisciplines(req::HTTP.Request)
     g = SERVICE[].store.graph
     g === nothing && return fail(t("api.no_metadisciplines"), 404)
-    Oxygen.json(g)
+    Oxygen.json(g)          # already with the code's names (open_store)
 end
 
 function api_health(req::HTTP.Request)
@@ -257,5 +257,6 @@ function api_health(req::HTTP.Request)
                      "generator" => s.generator === nothing ? nothing :
                                     Dict("model" => s.generator.model, "fragments" => s.generator.fragments, "concurrent" => s.generator.concurrent,
                                          "queued" => s.generator.queue[], "suggestions" => s.generator.suggestions),
-                     "conversations" => Dict("live" => lock(() -> length(s.conversations.live), s.conversations.lock), "max_steps" => s.conversations.max_steps)))
+                     "conversations" => Dict("live" => lock(() -> length(s.conversations.live), s.conversations.lock), "max_steps" => s.conversations.max_steps),
+                     "project" => project_name(), "limits" => limits_dict()))
 end

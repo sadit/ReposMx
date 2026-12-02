@@ -265,3 +265,23 @@ secciones 2.13 y 2.14 del RAG ambiental:
     grafo y vocabulario; ver su README), copia en Drive. La asignación de los documentos sale de esos centros
     (`experiments/rag_web/asigna_metadisciplinas.jl`, que reproduce la de la corrida en el 100 % de los 329,717);
     el experimento ya sólo escribe en `data/index/dense/metadisciplinas-corrida/`.
+
+## Los datos se quedan en su idioma: el adaptador del demo (2026-12-02)
+
+Decisión del usuario (tomada en RAG-Ambiental, para todos los demos): los nombres de los datos se quedan como los
+tiene su fuente y el código web los lee por un adaptador; en el mismo archivo, la configuración de usuarios y límites.
+Igual que en RAG-Ambiental (commit `948e02a` allá):
+
+- `web/rag.toml`: el proyecto; ajustes que eran constantes (la sección pública del registro, `ficha`; los niveles CTI);
+  los nombres de los datos (carpetas, campos del registro, del resultado denso, del proyecto denso, de los autores, y
+  los archivos y campos de las meta-disciplinas: grupos, nodos, enlaces, asignación); límites de sesión y de servicio
+  (los de hoy; las variables de entorno siguen mandando) y `[users]` (el diseño de cuentas, `enabled = false`). Otro
+  archivo: `REPOSMX_RAG_CONFIG` (no `REPOSMX_CONFIG`, que el núcleo ya usa para `repos.json`).
+- `web/src/project.jl`: el adaptador (`data_name`, `check_data_names` al arrancar, `LIMITS[]`). `/api/metadisciplines`
+  sale con los nombres del código (`nodes`, `links`, `name`, `words`, `documents`, `position`, `similarity`…), igual
+  al anterior salvo esos nombres; `graph.js`, `map.js` y `selector.js` los leen así. `/api/health` dice el proyecto y
+  los límites.
+- Comprobado en una instancia aparte (8791) contra una captura del demo en servicio: mismos resultados en la API de
+  búsqueda, autores y referencias; las páginas iguales salvo lo que depende del generador (la instancia no tenía) y la
+  ruta de las disciplinas (la instancia de la copia de trabajo no ve los catálogos: el núcleo fija sus carpetas al
+  precompilar), que se revisa al ponerlo en servicio.

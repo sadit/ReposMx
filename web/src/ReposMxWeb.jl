@@ -4,6 +4,8 @@ queries encoded by Ollama, the answer written by a model (the Qwen API of the RA
 faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) with another corpus:
 
 - `i18n.jl`: everything the visitor reads and every instruction sent to the model, per language (`ui/<lang>/`).
+- `project.jl`: what is particular to ReposMx (`rag.toml`): its settings, the names its data uses (the data handler) and
+  the limits per user, session and service.
 - `corpus_store.jl`: opens the index and searches documents, authors and references; it knows nothing of HTTP.
 - `generator.jl`: the answer written with the fragments found.
 - `conversation.jl`: the conversations (steps of question, search and answer).
@@ -17,8 +19,10 @@ module ReposMxWeb
 
 using ReposMx, SimilaritySearchEngine, JSON, HTTP, URIs, SHA, Dates, Unicode
 import Oxygen
+import TOML
 
 include("i18n.jl")
+include("project.jl")
 include("corpus_store.jl")
 include("generator.jl")
 include("conversation.jl")
@@ -34,6 +38,8 @@ struct Service
     started::DateTime
 end
 const SERVICE = Ref{Service}()
+
+__init__() = load_project!()          # the settings and data names are needed by anything that opens the store
 
 include("api.jl")
 include("pages.jl")
@@ -93,6 +99,9 @@ end
 """
     main()
 
+The project's particulars (settings, the data's names, limits) are in `web/rag.toml` (another file: `REPOSMX_RAG_CONFIG`); the
+environment variables below that set a limit override the file.
+
 Configuration by environment variables: `REPOSMX_LANG` (the language of the UI, `web/ui/<lang>/`; `es`),
 `REPOSMX_PORT` (8790), `REPOSMX_PREFIX` (`/reposmx`; empty to serve at the root), `REPOSMX_ROOT` (the root of the
 repository), `REPOSMX_DATA` (`data/repos`), `REPOSMX_INDEX` (`data/index`), `REPOSMX_CONCURRENT` (simultaneous
@@ -113,15 +122,19 @@ before encoding (colab/codifica_cli.sh) and the quality is measured in the evalu
 function main()
     load_ui!()                                   # before anything that uses strings
     check_strings(@__DIR__)
+    load_project!()                              # again: the environment may have changed since the module loaded
+    check_data_names(@__DIR__)
+    limits = LIMITS[]
     root = get(ENV, "REPOSMX_ROOT", dirname(dirname(@__DIR__)))
     port = parse(Int, get(ENV, "REPOSMX_PORT", "8790"))
     prefix = String(rstrip(get(ENV, "REPOSMX_PREFIX", "/reposmx"), '/'))
     (isempty(prefix) || startswith(prefix, "/")) || error("REPOSMX_PREFIX must start with /")
     static_dir = common_dir()
     println("ReposMxWeb on Julia ", VERSION, " with ", Threads.nthreads(), " threads, language ", LANG[])
+    println("project: ", project_name(), " (", PROJECT_FILE[], "); users ",
+            limits.users_enabled ? "on" : "off (the limits of [users] are not enforced yet)")
 
-    steps = parse(Int, get(ENV, "REPOSMX_STEPS", "6"))
-    steps >= 1 || error("REPOSMX_STEPS must be at least 1")
+    steps = limits.max_steps
     conversations = Conversations(; max_steps=steps)
 
     generator = nothing
@@ -132,9 +145,8 @@ function main()
         extra = Dict{String,Any}(String(k) => v for (k, v) in JSON.parse(extra))
         generator = Generator(gen_api, gen_model; api=:openai, name=get(ENV, "REPOSMX_GENERATOR_NAME", gen_model),
                               key=strip(get(ENV, "REPOSMX_GENERATOR_KEY", "")), extra,
-                              fragments=parse(Int, get(ENV, "REPOSMX_FRAGMENTS", "6")), max_queue=parse(Int, get(ENV, "REPOSMX_QUEUE", "8")),
-                              suggestions=parse(Int, get(ENV, "REPOSMX_SUGGESTIONS", "3")),
-                              concurrent=parse(Int, get(ENV, "REPOSMX_WRITERS", "1")), max_silence=120)
+                              fragments=limits.fragments, max_queue=limits.answer_queue,
+                              suggestions=limits.suggestions, concurrent=limits.writers, max_silence=120)
         try
             secs = @elapsed probe_generator(generator)
             println("generator: ", generator.model, " at ", generator.url, ", reads ", generator.fragments, " fragments, ", generator.concurrent,
@@ -150,12 +162,12 @@ function main()
 
     println("opening the corpus:")
     encoder = Dense.QueryEncoder(get(ENV, "OLLAMA_URL", "http://127.0.0.1:11434"), get(ENV, "OLLAMA_MODEL", "qwen3-embedding:0.6b-fp16"))
-    secs = @elapsed store = open_store(; data_dir=get(ENV, "REPOSMX_DATA", joinpath(root, "data", "repos")),
-                                       index_dir=get(ENV, "REPOSMX_INDEX", joinpath(root, "data", "index")), encoder,
-                                       metadisciplines_dir=joinpath(root, "metadisciplines"))
+    secs = @elapsed store = open_store(; data_dir=get(ENV, "REPOSMX_DATA", joinpath(root, data_name("folders.data"), data_name("folders.repos"))),
+                                       index_dir=get(ENV, "REPOSMX_INDEX", joinpath(root, data_name("folders.data"), data_name("folders.index"))), encoder,
+                                       metadisciplines_dir=joinpath(root, data_name("folders.metadisciplines")))
     println("corpus opened in ", round(secs; digits=1), " s")
 
-    SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(parse(Int, get(ENV, "REPOSMX_CONCURRENT", "16"))),
+    SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(limits.concurrent_searches),
                         get(ENV, "REPOSMX_SHOW_TEXT", "0") == "1", static_versions(static_dir), now())
     routes(static_dir)
     # As soon as it listens, one request to each route: the compilation is paid here and not at the first visit. It

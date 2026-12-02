@@ -1,0 +1,160 @@
+# What is particular to ReposMx (the data handler, as in RAG-Ambiental's system/web/rag.toml): its settings, how its data
+# names things and the limits per user, session and service. The code asks for everything by its own (English) names and
+# only src/project.jl reads this file. The data keeps the language of its source: the names on the right side of the
+# [data.*] tables are those of the files, of the engine and of the records, and they are never translated.
+#
+# Precedence for the limits: an environment variable (the ones serve.sh and generator.env set) > this file.
+# Another file: REPOSMX_RAG_CONFIG=/path/to/rag.toml.
+
+[project]
+name = "ReposMx"
+
+[documents]
+# The part of a document that is public metadata of the entry (its record): its text may be shown. Any other part
+# (the start and the end of the full text) is only read by the model. A value of the dense project; its display names
+# are in ui/<lang>/collections.toml [sections].
+public_section = "ficha"
+
+[cti]
+# The levels of the declared classification, as the API's `cti=<level>:<value>` and the followers name them, from the
+# widest to the narrowest; `discipline` is the one the page lets choose. Display names: ui/<lang>/collections.toml.
+levels = ["area", "campo", "disciplina"]
+discipline = "disciplina"
+
+# ---------------------------------------------------------------------------------------------------------------
+# The data's names. Left: the code's name; right: the name in the data.
+
+[data.folders]
+# Under the repository's root (REPOSMX_ROOT): the corpus, the index and the metadisciplines.
+data = "data"
+repos = "repos"
+index = "index"
+metadisciplines = "metadisciplines"
+
+[data.record]
+# The metadata of a document in the engine (docs_content) and of each reference.
+repo = "repo"
+id = "id"
+title = "title"
+abstract = "description"
+link = "liga"                            # the record in its repository
+creators = "creators"                    # a list; if absent, `creator` (names separated by ;)
+creator = "creator"
+year = "year"
+type = "type"
+publisher = "publisher"
+references = "references"
+reference_text = "text"                  # in each item of `references`
+
+[data.dense_hit]
+# What the dense search returns for each part (Dense.search_dense): its fields are the project's.
+section = "seccion"
+text = "texto"
+
+[data.dense_project]
+# The summary build_dense_project leaves in <index>/dense/.
+file = "proyecto.json"
+units = "unidades"
+documents = "fichas"
+
+[data.author]
+# An author profile (Search.search_authors, resolve_consolidated_profile).
+id = "consolidated_id"
+name = "name"
+documents = "doc_count"
+repos = "repos"
+keywords = "keywords"
+coauthors = "coauthors"
+role = "role"
+score = "score"
+raw_names = "raw_names"
+
+[data.author_document]
+# Each document of an author's output (DB.get_author_documents_for_group).
+repo = "repo"
+id = "doc_id"
+
+[data.metadisciplines]
+# The meta-disciplines: <folder>/oficial.json (names, descriptions, words), grafo.json (the map) and centros.f32 (their
+# centers, in the order of `center_order`); and, in <index>/dense/, the assignment of each document.
+official_file = "oficial.json"
+graph_file = "grafo.json"
+centers_file = "centros.f32"
+assignments_file = "metadisciplinas_documentos.jsonl"
+follower = "metadisciplina"              # the follower of the dense project with one partition per metadiscipline
+groups = "grupos"                        # in official_file
+center_order = "orden_centros"           # in official_file: the key of each center
+nodes = "nodos"                          # in graph_file
+links = "enlaces"                        # in graph_file
+
+[data.metadisciplines.group]
+# Each item of `groups`.
+key = "clave"
+name = "nombre"
+name_en = "nombre_en"
+description = "descripcion"
+words = "palabras"
+documents = "documentos"
+
+[data.metadisciplines.node]
+# Each item of the graph's nodes.
+id = "id"
+name = "nombre"
+name_en = "nombre_en"
+description = "descripcion"
+color = "color"
+documents = "documentos"
+words = "palabras"
+position = "plano"
+
+[data.metadisciplines.link]
+source = "source"
+target = "target"
+similarity = "similitud"
+shared = "comparten"
+jaccard = "jaccard"
+
+[data.metadisciplines.assignment]
+# Each line of assignments_file.
+document = "documento"
+metadisciplines = "metadisciplinas"
+
+# ---------------------------------------------------------------------------------------------------------------
+# Limits. What is enforced today is [limits.session] and [limits.service]; [users] is PLAN.md 2.38's design of
+# RAG-Ambiental for all the demos, read and checked now and enforced when the accounts are in. The accounts database
+# may then change them at run time (and per user, in its account); this file gives the starting values.
+
+[limits.session]
+max_steps = 6                            # questions per conversation, for everyone while there are no users (REPOSMX_STEPS)
+
+[limits.service]
+concurrent_searches = 16                 # REPOSMX_CONCURRENT
+answer_queue = 8                         # answers being written or waiting (REPOSMX_QUEUE)
+writers = 1                              # answers at once (REPOSMX_WRITERS)
+fragments = 6                            # fragments the generator reads (REPOSMX_FRAGMENTS)
+suggestions = 3                          # follow-up questions asked with each answer; 0 for none (REPOSMX_SUGGESTIONS)
+
+[users]
+enabled = false                          # true once the accounts are in
+
+[users.guest]
+# A visitor without an account: its sessions are not saved.
+questions_per_session = 4
+saves_sessions = false
+ttl_days = 7                             # a guest that does not come back expires
+
+[users.registered]
+# By invitation link for now (later, Google OAuth2 or similar).
+questions_per_session = 10               # it can be raised, also per user in its account
+saves_sessions = true
+session_ttl_days = 7
+
+[users.guests]
+# All the guests together, per day: enough for the demo to circulate among colleagues.
+new_per_day = 30
+daily_credits = 0                        # 0 = not set yet: credits have no tariff yet; questions and tokens are counted
+per_guest_daily_credits = 0
+
+[users.shares]
+# A shared link reads a snapshot of the session; it cannot write.
+ttl_days = 7

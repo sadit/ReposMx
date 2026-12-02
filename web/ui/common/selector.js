@@ -4,7 +4,7 @@
 // are lit (`data-metadisciplines` of the last step or of the list). "remove" leaves the metadiscipline unchosen (event
 // "meta-cleared"). Below the map goes the card of the chosen one (description, keywords and neighbors, as in the map
 // page); a neighbor is chosen with a click. The drawing is graph.js's.
-// The fields of the graph nodes (nodos, nombre, nombre_en, documentos, palabras, ...) are the data file's (grafo.json).
+// The fields of the graph nodes (nodes, name, name_en, documents, words, ...) come with the code's names: project.jl maps the data file's.
 (() => {
   const root = document.getElementById('selector-map');
   const canvas = document.getElementById('selector-canvas');
@@ -25,7 +25,7 @@
     if (!n) return;
     m.choose(n, false);
     showCard(n);
-    announce('meta-chosen', { id: n.id, name: n.nombre, color: n.color || '' });
+    announce('meta-chosen', { id: n.id, name: n.name, color: n.color || '' });
   }
 
   // the card of the chosen metadiscipline, like the panel of the map page (map.js)
@@ -34,15 +34,15 @@
     if (!n) { card.classList.add('hidden'); card.innerHTML = ''; return; }
     const { esc, thousands } = m;
     const dot = c => c ? `<span aria-hidden="true" class="inline-block size-2.5 shrink-0 rounded-full" style="background:${esc(c)}"></span>` : '';
-    const ns = m.neighbors(n.id).sort((a, b) => b.documentos - a.documentos);
+    const ns = m.neighbors(n.id).sort((a, b) => b.documents - a.documents);
     card.innerHTML = `
-      <h2 class="flex items-center gap-2 font-semibold leading-snug text-acento">${dot(n.color)}${esc(n.nombre)}</h2>
-      ${n.nombre_en ? `<p class="text-xs text-tenue">${esc(n.nombre_en)} · ${fmt(S.docs_count, { n: thousands(n.documentos) })}</p>` : `<p class="text-xs text-tenue">${fmt(S.docs_count, { n: thousands(n.documentos) })}</p>`}
-      ${n.descripcion ? `<p class="mt-2 leading-relaxed text-texto">${esc(n.descripcion)}</p>` : ''}
-      <p class="mt-3 flex flex-wrap gap-1 text-xs">${(n.palabras || []).map(p => `<span class="rounded-full bg-realce px-2 py-0.5 text-liga ring-1 ring-inset ring-liga/20">${esc(p)}</span>`).join(' ')}</p>
+      <h2 class="flex items-center gap-2 font-semibold leading-snug text-acento">${dot(n.color)}${esc(n.name)}</h2>
+      ${n.name_en ? `<p class="text-xs text-tenue">${esc(n.name_en)} · ${fmt(S.docs_count, { n: thousands(n.documents) })}</p>` : `<p class="text-xs text-tenue">${fmt(S.docs_count, { n: thousands(n.documents) })}</p>`}
+      ${n.description ? `<p class="mt-2 leading-relaxed text-texto">${esc(n.description)}</p>` : ''}
+      <p class="mt-3 flex flex-wrap gap-1 text-xs">${(n.words || []).map(p => `<span class="rounded-full bg-realce px-2 py-0.5 text-liga ring-1 ring-inset ring-liga/20">${esc(p)}</span>`).join(' ')}</p>
       ${ns.length ? `<h3 class="mt-3 text-xs font-medium uppercase tracking-wide text-tenue">${esc(S.neighbors)}</h3>
       <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1">${ns.map(v => `<li class="flex items-center gap-1.5">${dot(v.color)}<button type="button" data-neighbor="${esc(v.id)}"
-        class="text-left text-liga underline decoration-dotted underline-offset-4 hover:text-acento">${esc(v.nombre)}</button></li>`).join('')}</ul>` : ''}`;
+        class="text-left text-liga underline decoration-dotted underline-offset-4 hover:text-acento">${esc(v.name)}</button></li>`).join('')}</ul>` : ''}`;
     card.querySelectorAll('[data-neighbor]').forEach(b => b.addEventListener('click', () => choose(m.node(b.dataset.neighbor))));
     card.classList.remove('hidden');
   }

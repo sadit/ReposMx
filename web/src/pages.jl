@@ -159,15 +159,15 @@ function metadiscipline_selector(s, meta::AbstractString)
             <span>$all_label</span></label></li>
     """)
     for g in s.store.metadisciplines
-        name = string(g["nombre"])
-        words = join(first(String.(g["palabras"]), 6), " · ")
+        name = string(g["name"])
+        words = join(first(String.(g["words"]), 6), " · ")
         print(io, """
-          <li x-show="matches(\$el)" data-t="$(esc(strip_accents(join([name, string(get(g, "nombre_en", "")), join(String.(g["palabras"]), " ")], " "))))">
+          <li x-show="matches(\$el)" data-t="$(esc(strip_accents(join([name, string(get(g, "name_en", "")), join(String.(g["words"]), " ")], " "))))">
             <label class="flex cursor-pointer items-baseline gap-2 rounded px-1 py-0.5 hover:bg-realce">
-              <input type="radio" name="meta" value="$(esc(string(g["clave"])))" $(g["clave"] == meta ? "checked" : "")
+              <input type="radio" name="meta" value="$(esc(string(g["key"])))" $(g["key"] == meta ? "checked" : "")
                      @change="chosen = '$(esc(replace(name, "'" => "\\'")))'; open = false" class="accent-liga">
-              <span><span class="inline-flex items-center gap-1.5 text-fuerte">$(color_dot(s, string(g["clave"])))$(esc(name))</span>
-                <span class="block text-xs text-tenue">$(thousands(Int(g["documentos"]))) · $(esc(words))</span></span>
+              <span><span class="inline-flex items-center gap-1.5 text-fuerte">$(color_dot(s, string(g["key"])))$(esc(name))</span>
+                <span class="block text-xs text-tenue">$(thousands(Int(g["documents"]))) · $(esc(words))</span></span>
             </label>
           </li>
         """)
@@ -375,9 +375,9 @@ function result_card(s, r::Result, n::Int, num::Int, p::Step)
     r.similarity === nothing || push!(measures, t("pages.card.similarity") * " " * string(round(r.similarity; digits=3)))
     r.bm25 === nothing || push!(measures, "BM25 " * string(round(r.bm25; digits=1)))
     shown = is_public(r) || s.show_text
-    body = shown && r.section != "ficha" ? r.text : r.abstract
+    body = shown && !is_public(r) ? r.text : r.abstract
     long = length(body) > 420
-    note = shown || r.section == "ficha" ? "" :
+    note = shown || is_public(r) ? "" :
         """<p class="mt-2 text-xs italic text-tenue">$(t("pages.card.matches_in"; section=section_name(r.section)))</p>"""
     # the two phrases of the toggle go inside a JS string of x-text, so they cannot carry a single quote (the TOML keeps them without)
     """
@@ -763,18 +763,18 @@ function page_authors(req::HTTP.Request)
         print(io, """<p class="mt-6 text-xs text-tenue">$(t("pages.authors.summary"; n=length(authors), ms=round(Int, ms)))</p><ol class="mt-3 space-y-3">""")
         isempty(authors) && print(io, "<li>", notice(t("pages.authors.none")), "</li>")
         for a in authors
-            n = Int(get(a, "doc_count", 0))
+            n = Int(dget(a, "author.documents", 0))
             print(io, """
             <li class="rounded-xl border border-borde bg-superficie p-4 shadow-sm">
               <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h3 class="font-medium text-fuerte">$(esc(string(a["name"])))</h3>
-                <span class="text-xs text-tenue">$(thousands(n)) $(t(n == 1 ? "pages.authors.document_one" : "pages.authors.document_many")) · $(esc(string(get(a, "role", ""))))</span>
-                <span class="ml-auto font-mono text-xs text-tenue">BM25 $(round(a["score"]; digits=1))</span>
+                <h3 class="font-medium text-fuerte">$(esc(string(dget(a, "author.name"))))</h3>
+                <span class="text-xs text-tenue">$(thousands(n)) $(t(n == 1 ? "pages.authors.document_one" : "pages.authors.document_many")) · $(esc(string(dget(a, "author.role", ""))))</span>
+                <span class="ml-auto font-mono text-xs text-tenue">BM25 $(round(dget(a, "author.score"); digits=1))</span>
               </div>
-              <p class="mt-2 flex flex-wrap gap-1 text-xs">$(chips(a["repos"]))</p>
-              $(isempty(a["keywords"]) ? "" : """<p class="mt-2 text-xs leading-relaxed text-texto"><span class="text-tenue">$(t("pages.authors.topics"))</span> $(esc(join(first(a["keywords"], 10), " · ")))</p>""")
-              $(isempty(a["coauthors"]) ? "" : """<p class="mt-1 text-xs leading-relaxed text-texto"><span class="text-tenue">$(t("pages.authors.coauthors"))</span> $(esc(join(first(a["coauthors"], 8), " · ")))</p>""")
-              <p class="mt-3 text-sm"><a href="$(s.prefix)/alternative?$(qs("author" => a["consolidated_id"]))" class="$LINK_CLASS">$(t("pages.authors.search_output"))</a></p>
+              <p class="mt-2 flex flex-wrap gap-1 text-xs">$(chips(dget(a, "author.repos")))</p>
+              $(isempty(dget(a, "author.keywords")) ? "" : """<p class="mt-2 text-xs leading-relaxed text-texto"><span class="text-tenue">$(t("pages.authors.topics"))</span> $(esc(join(first(dget(a, "author.keywords"), 10), " · ")))</p>""")
+              $(isempty(dget(a, "author.coauthors")) ? "" : """<p class="mt-1 text-xs leading-relaxed text-texto"><span class="text-tenue">$(t("pages.authors.coauthors"))</span> $(esc(join(first(dget(a, "author.coauthors"), 8), " · ")))</p>""")
+              <p class="mt-3 text-sm"><a href="$(s.prefix)/alternative?$(qs("author" => dget(a, "author.id")))" class="$LINK_CLASS">$(t("pages.authors.search_output"))</a></p>
             </li>
             """)
         end

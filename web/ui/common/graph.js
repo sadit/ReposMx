@@ -1,13 +1,12 @@
 // The graph of the metadisciplines on canvas, shared by the map page (map.js) and the selector of the home page
 // (selector.js). Nodes: metadisciplines (area ~ documents), with the false color of their center projected to three
-// dimensions (RGB) and seeded in the plane of the first two components (`color` and `plano` of grafo.json,
+// dimensions (RGB) and seeded in the plane of the first two components (`color` and `position` of each node,
 // experiments/rag_web/colorea_metadisciplinas.py), so that the map looks like a gradient. Edges: those that resemble
 // each other (close centers) or share documents. Wheel to zoom, drag to move; the size of the canvas is followed with
 // ResizeObserver (the selector grows and gets smaller) and when it changes the whole graph is framed again.
 // Lighting: the metadisciplines the results of a search fell in carry a halo of their color and their name, and the
 // others are dimmed. The theme colors are read from style.src.css.
-// The fields of the nodes and edges (nodos, enlaces, nombre, nombre_en, documentos, plano, palabras, ...) are the data
-// file's: they are read as they are.
+// The fields of the nodes and edges (nodes, links, name, name_en, documents, position, words, ...) come with the code's names: project.jl maps the data's.
 //
 //   const m = metadisciplineMap(canvas, { graph, tooltip, onChoose(n), detail })
 //   m.choose(id | node | null, center)   m.highlight(text)   m.light({id: count} | null)   m.node(id)   m.neighbors(id)
@@ -23,13 +22,13 @@ window.metadisciplineMap = function (canvas, { graph, tooltip = null, onChoose =
   const stripAccents = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const R = 320;                    // radius of the plane in graph coordinates
 
-  const maxDocuments = Math.max(1, ...graph.nodos.map(n => n.documentos));
-  const nodes = graph.nodos.map(n => {
-    const [px, py] = Array.isArray(n.plano) ? n.plano : [0, 0];
-    return { ...n, r: 4 + 22 * Math.sqrt(n.documentos / maxDocuments), px: px * R, py: py * R, x: px * R, y: py * R };
+  const maxDocuments = Math.max(1, ...graph.nodes.map(n => n.documents));
+  const nodes = graph.nodes.map(n => {
+    const [px, py] = Array.isArray(n.position) ? n.position : [0, 0];
+    return { ...n, r: 4 + 22 * Math.sqrt(n.documents / maxDocuments), px: px * R, py: py * R, x: px * R, y: py * R };
   });
   const byId = new Map(nodes.map(n => [n.id, n]));
-  const links = graph.enlaces.filter(e => byId.has(e.source) && byId.has(e.target)).map(e => ({ ...e }));
+  const links = graph.links.filter(e => byId.has(e.source) && byId.has(e.target)).map(e => ({ ...e }));
   const neighborsOf = new Map(nodes.map(n => [n.id, new Set()]));
   for (const e of links) { neighborsOf.get(e.source).add(e.target); neighborsOf.get(e.target).add(e.source); }
 
@@ -109,13 +108,13 @@ window.metadisciplineMap = function (canvas, { graph, tooltip = null, onChoose =
     candidates.sort((a, b) => (priority(b) - priority(a)) || ((lit?.get(b.id) || 0) - (lit?.get(a.id) || 0)) || (b.r - a.r));
     for (const n of candidates) {
       // inside the canvas: if the name would go out at a side, it is shifted inwards
-      const w = ctx.measureText(n.nombre).width, ws = w * t.k;
+      const w = ctx.measureText(n.name).width, ws = w * t.k;
       const sx = Math.min(Math.max(t.x + n.x * t.k, ws / 2 + 4), width - ws / 2 - 4);
       const lx = (sx - t.x) / t.k, x0 = lx - w / 2, y0 = n.y + n.r + 3 / t.k;
       if (!forced(n) && placed.some(c => x0 < c.x1 && c.x0 < x0 + w && y0 < c.y1 && c.y0 < y0 + h)) continue;
       placed.push({ x0, x1: x0 + w, y0, y1: y0 + h });
       ctx.lineWidth = 3 / t.k; ctx.strokeStyle = cBack; ctx.fillStyle = priority(n) ? cText : cMuted;
-      ctx.strokeText(n.nombre, lx, y0); ctx.fillText(n.nombre, lx, y0);
+      ctx.strokeText(n.name, lx, y0); ctx.fillText(n.name, lx, y0);
     }
     ctx.restore();
   }
@@ -152,7 +151,7 @@ window.metadisciplineMap = function (canvas, { graph, tooltip = null, onChoose =
 
   function highlight(text) {
     const q = stripAccents((text || '').trim());
-    highlighted = q ? new Set(nodes.filter(n => stripAccents([n.nombre, n.nombre_en, ...(n.palabras || [])].join(' ')).includes(q)).map(n => n.id)) : null;
+    highlighted = q ? new Set(nodes.filter(n => stripAccents([n.name, n.name_en, ...(n.words || [])].join(' ')).includes(q)).map(n => n.id)) : null;
     draw();
   }
 
@@ -161,7 +160,7 @@ window.metadisciplineMap = function (canvas, { graph, tooltip = null, onChoose =
 
   // the simulation starts from the plane and stays close to it: the color and the position tell the same story
   d3.forceSimulation(nodes)
-    .force('link', d3.forceLink(links).id(n => n.id).distance(e => 30 + 120 * (1 - e.similitud)).strength(e => 0.05 + 0.25 * Math.min(1, e.jaccard * 20)))
+    .force('link', d3.forceLink(links).id(n => n.id).distance(e => 30 + 120 * (1 - e.similarity)).strength(e => 0.05 + 0.25 * Math.min(1, e.jaccard * 20)))
     .force('charge', d3.forceManyBody().strength(-40))
     .force('collide', d3.forceCollide(n => n.r + 3))
     .force('x', d3.forceX(n => n.px).strength(0.18)).force('y', d3.forceY(n => n.py).strength(0.18))
@@ -175,9 +174,9 @@ window.metadisciplineMap = function (canvas, { graph, tooltip = null, onChoose =
     if (n) {
       const r = canvas.getBoundingClientRect();
       const k = lit?.get(n.id);
-      tooltip.innerHTML = `<strong>${esc(n.nombre)}</strong> · ${fmt(S.docs_count, { n: thousands(n.documentos) })}` +
+      tooltip.innerHTML = `<strong>${esc(n.name)}</strong> · ${fmt(S.docs_count, { n: thousands(n.documents) })}` +
         (k ? `<br>${fmt(k === 1 ? S.result_docs_one : S.result_docs_many, { k })}` : '') +
-        (detail && n.palabras ? `<br><span style="opacity:.8">${esc(n.palabras.slice(0, 6).join(' · '))}</span>` : '');
+        (detail && n.words ? `<br><span style="opacity:.8">${esc(n.words.slice(0, 6).join(' · '))}</span>` : '');
       const x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14;
       tooltip.style.left = `${Math.min(x, width - 260)}px`; tooltip.style.top = `${y}px`;
       tooltip.classList.remove('hidden');
