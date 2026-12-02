@@ -892,7 +892,7 @@ function answer_stream(stream::HTTP.Stream)
                                         "suggestions" => n < s.conversations.max_steps ? c.steps[n].answer.suggestions : String[])))
         else
             p = c.steps[n]
-            r = write_answer(g, p.query, p.results; base=fragments_before(c, n), history=history(s.conversations, c, n),
+            r = write_answer(g, p.query, p.results, fragment_hook; base=fragments_before(c, n), history=history(s.conversations, c, n),
                              suggest=n < s.conversations.max_steps,
                              on_chunk=x -> send(sse_event("text", x)),
                              on_state=(e, k) -> send(e === :heartbeat ? ": heartbeat\n\n" : sse_event(get(SSE_STATE_EVENTS, e, String(e)), k)))

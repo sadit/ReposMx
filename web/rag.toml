@@ -21,6 +21,13 @@ public_section = "ficha"
 levels = ["area", "campo", "disciplina"]
 discipline = "disciplina"
 
+[encoder]
+# The query encoder (RAGKit, Ollama): the contract with the stored vectors, not text for the visitor. The instruction is
+# byte-exact (it was the core's Dense.QUERY_INSTRUCTION until 2026-12-02). OLLAMA_MODEL overrides the model.
+model = "qwen3-embedding:0.6b-fp16"
+dim = 1024
+instruction = "Instruct: Dada una pregunta o un tema, recupera fragmentos de tesis, artículos y otros documentos académicos que lo traten\nQuery: "
+
 # ---------------------------------------------------------------------------------------------------------------
 # The data's names. Left: the code's name; right: the name in the data.
 

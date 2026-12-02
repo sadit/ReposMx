@@ -1,8 +1,8 @@
 # Las dos cuentas (notas globales): el índice denso (8 bits, rotación QR) contra la búsqueda exacta en Float32
 # sobre los mismos vectores, con consultas reales codificadas por Ollama. Recuperación de los 10 primeros
 # (partes, sin límite por documento) y tiempo por consulta.
-# Uso: julia +1.13.3 --project=. experiments/rag_web/denso_vs_exacta.jl
-using ReposMx, JSON, LinearAlgebra, Statistics
+# Uso: julia +1.13.3 --project=web experiments/rag_web/denso_vs_exacta.jl   (el codificador de consultas es el del demo, RAGKit)
+using ReposMx, ReposMxWeb, JSON, LinearAlgebra, Statistics
 const D = ReposMx.Dense
 idx, data = "data/index", "data/repos"
 dir = D.dense_dir(idx)
@@ -28,11 +28,11 @@ consultas = ["redes neuronales para clasificar imágenes", "calidad del agua en 
     "obesidad infantil y alimentación", "derecho a la consulta de pueblos indígenas", "corrosión de aceros", "pesquerías en el golfo de California",
     "salud mental de estudiantes", "remediación de suelos contaminados con metales", "teoría de grafos", "literatura mexicana del siglo XIX",
     "cambio climático y agricultura", "dengue y mosquitos Aedes", "microfinanzas y pobreza", "robótica móvil", "arquitectura vernácula"]
-enc = D.QueryEncoder(); d = D.open_dense(idx)
+enc = ReposMxWeb.Encoder(); d = D.open_dense(idx)
 rec = Float64[]; t_idx = Float64[]; t_ex = Float64[]
-D.search_dense(d, D.encode_query(enc, consultas[1]), 10; per_document=0)
+D.search_dense(d, ReposMxWeb.encode(enc, consultas[1]), 10; per_document=0)
 for c in consultas
-    q = D.encode_query(enc, c)
+    q = ReposMxWeb.encode(enc, c)
     push!(t_idx, @elapsed r = D.search_dense(d, q, 10; per_document=0))
     push!(t_ex, @elapsed ex = ids[partialsortperm(X' * q, 1:10; rev=true)])
     push!(rec, length(intersect(Set(x.doc_id for x in r), Set(ex))) / 10)

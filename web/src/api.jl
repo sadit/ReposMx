@@ -187,7 +187,7 @@ function api_answer(req::HTTP.Request)
     d["conv"], d["step"], d["max_steps"] = c.id, n, s.conversations.max_steps
     d["first_fragment"] = fragments_before(c, n) + 1
     if !isempty(p.results)
-        secs = @elapsed ans = write_answer(s.generator, p.query, p.results; base=fragments_before(c, n), history=history(s.conversations, c, n),
+        secs = @elapsed ans = write_answer(s.generator, p.query, p.results, fragment_hook; base=fragments_before(c, n), history=history(s.conversations, c, n),
                                            suggest=n < s.conversations.max_steps)
         set_answer!(s.conversations, p, ans)
         log_line(ans, secs, n)

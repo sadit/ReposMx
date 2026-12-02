@@ -4,7 +4,12 @@ mode_unavailable = "modo no disponible: {mode}"
 and_others = " y otros"
 
 [encoder]
-failed = "Ollama no codificó la consulta en {url}: {reason}"
+# Los del codificador de RAGKit.
+prefix = "codificador de consultas: "
+unreachable = "Ollama no responde en {url} ({type}); ¿está arriba?"
+status = "Ollama respondió {status}: {body}"
+count = "Ollama devolvió {got} vectores para {expected} textos"
+invalid_vector = "vector inválido (dimensión {dim}, norma {norm})"
 
 [list]
 by_similarity = "por su parecido con «{query}» ({how})"
@@ -21,3 +26,4 @@ status = "{who} respondió {status}: {body}"
 unreachable = "{who} no responde en {url} ({type})"
 silent = "{who} lleva {secs} s sin mandar nada"
 cut = "{who} cortó la respuesta"
+rewrite_slow = "la reescritura tardó más de {secs} s"

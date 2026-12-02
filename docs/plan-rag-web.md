@@ -184,7 +184,7 @@ y se buscan con BM25.
   bits con rango global y rotación QR, coseno, particionado por repositorio, y conserva los vectores
   `Float32` para las comparaciones exactas. Unos 0.4 GB de códigos más 3.4 GB de vectores en disco.
 - El corpus es bilingüe (español e inglés); Qwen3-Embedding es multilingüe. La instrucción de
-  consulta (`Dense.QUERY_INSTRUCTION`) se mide con el conjunto de prueba.
+  consulta (`[encoder]` de `web/rag.toml`; antes `Dense.QUERY_INSTRUCTION`) se mide con el conjunto de prueba.
 
 ## 5. Evaluación (las dos cuentas)
 
@@ -299,3 +299,15 @@ Igual que en RAG-Ambiental (commit `948e02a` allá):
   HTTP anterior al demo), `assets/` (su interfaz, con la consola que imitaba la línea de comandos) y
   `~/.reposmx_history`. El único demo es `web/`. En servicio desde las 11:26 con RAGKit y sin nombres viejos (apagado
   1 min 21 s; bitácora anterior en `data/web/server.log.2`): igual a la captura previa.
+- **El codificador y el generador, al molde (2026-12-02, «seguimos»).** RAGKit gana `src/encoder.jl` (el de
+  RAG-Ambiental, con caché; modelo, dimensión e instrucción salen del `[encoder]` del `rag.toml` de cada proyecto, la
+  instrucción copiada byte por byte; ReposMx dejó su `Dense.QueryEncoder` y su experimento `denso_vs_exacta.jl` corre
+  con el entorno del demo) y `src/generator.jl` (el de RAG-Ambiental, con reescritura del seguimiento e instrucción por
+  perfil; lo propio de cada demo, los campos de cada fragmento, entra por un gancho `fragment(r, id)`; y
+  `generator_from_env`, lo que los tres `main()` repetían). Prueba de equivalencia sin modelo: los mensajes al modelo,
+  idénticos byte por byte a los del código anterior (RAG-Ambiental 318 comparaciones, RAG-Legistlan 149, ReposMx 149).
+  Diferencia cerrada a propósito: ReposMx sin variables del generador ahora prueba el modelo local de Ollama, como los
+  otros dos (en servicio no cambia: su `generator.env` tiene API y modelo); la regla de `num_ctx` para Ollama local es
+  una para los tres (hoy da lo mismo). Pruebas del molde: 55 bien. Instancias aparte: RAG-Ambiental 128 bien (con
+  respuestas redactadas), RAG-Legistlan 139, ReposMx igual a su captura y una respuesta redactada real con sus citas.
+  Los demos apuntan por ahora al RAGKit local (`path`); antes del commit vuelven a GitHub fijos en su `Manifest`.

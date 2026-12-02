@@ -23,5 +23,6 @@ SimilaritySearch = {rev = "main", url = "https://github.com/sadit/SimilaritySear
 SimilaritySearchEngine = {rev = "master", url = "https://github.com/sadit/SimilaritySearchEngine.jl"}
 
 [compat]
+RAGKit = "0.1.0"
 TOML = "1.0.3"
 julia = "1.13"

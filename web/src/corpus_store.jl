@@ -39,14 +39,10 @@ mode_display_name(mode::Union{Symbol,AbstractString}) = display_name("modes", st
 "The display name of a CTI level (`area`, `campo`, `disciplina`)."
 cti_level_name(level::AbstractString) = display_name("cti_levels", level)
 
-struct EncoderError <: Exception
-    msg::String
-end
-
 struct CorpusStore
     engine::Search.SearchEngine
     dense::Union{Nothing,Dense.DenseIndex}
-    encoder::Dense.QueryEncoder
+    encoder::Encoder                 # RAGKit
     repos::Vector{String}
     units::Int                     # of the dense project; 0 if unknown
     documents::Int                 # with a record in the dense one; 0 if unknown
@@ -79,7 +75,7 @@ Opens the index of `index_dir` and the database of `data_dir`. It is opened from
 project parallelizes inside (`@BATCHES`) and that cannot run from a task. The indexes of authors and references are
 opened here and not in the first query that asks for them. `report` receives the startup lines.
 """
-function open_store(; data_dir::AbstractString, index_dir::AbstractString, encoder::Dense.QueryEncoder, metadisciplines_dir::AbstractString="", report=println)
+function open_store(; data_dir::AbstractString, index_dir::AbstractString, encoder::Encoder, metadisciplines_dir::AbstractString="", report=println)
     secs = @elapsed begin
         engine = Search.SearchEngine(; index_dir, data_dir)
         engine.docs === nothing && error("no document index in $index_dir (ReposMx.build_search_index())")
@@ -221,13 +217,6 @@ function author(s::CorpusStore, ref::AbstractString; limit::Int=5000)
                     if !isempty(dget(d, "author_document.repo", "")) && !isempty(dget(d, "author_document.id", ""))]))
 end
 
-function encode(s::CorpusStore, query::AbstractString)
-    try
-        Dense.encode_query(s.encoder, query)
-    catch e
-        throw(EncoderError(t("core.encoder.failed"; url=s.encoder.url, reason=sprint(showerror, e))))
-    end
-end
 
 """
     search(store, query; mode, repo, cti, meta, author, k, per_document) -> SearchResponse
@@ -248,7 +237,7 @@ function search(s::CorpusStore, query::AbstractString; mode::Symbol=:dense, repo
     part = isempty(repo) ? nothing : String(repo)
     results = Result[]
     if mode == :dense
-        ms["encode"] = 1000 * @elapsed q = encode(s, query)
+        ms["encode"] = 1000 * @elapsed q = encode(s.encoder, query)
         ms["search"] = 1000 * @elapsed hits = author === nothing ?
             dense_search(s, q, k, part, cti, meta, per_document) :
             Dense.search_among_documents(s.dense, q, author.documents, k; per_document=per_document)

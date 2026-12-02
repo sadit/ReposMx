@@ -7,7 +7,7 @@ faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) w
   the model, per language (`ui/<lang>/`), the project file (`rag.toml`: the data's names, the disclaimer, the limits).
 - `project.jl`: what is particular to ReposMx in `rag.toml`: its settings and the mapping of its data to the code's names.
 - `corpus_store.jl`: opens the index and searches documents, authors and references; it knows nothing of HTTP.
-- `generator.jl`: the answer written with the fragments found.
+- the generator (the answer written with the fragments found) is RAGKit's; here only `fragment_hook`.
 - `conversation.jl`: the conversations (steps of question, search and answer).
 - `api.jl`: JSON face (`/api/...`).
 - `pages.jl`: HTML face (htmx, Alpine.js, Tailwind).
@@ -24,7 +24,6 @@ import TOML
 
 include("project.jl")
 include("corpus_store.jl")
-include("generator.jl")
 include("conversation.jl")
 
 struct Service
@@ -44,6 +43,12 @@ function __init__()
     on_project_load(load_settings!)
     load_project!()                  # the settings and data names are needed by anything that opens the store
 end
+
+"""
+What the model reads of each result, for RAGKit's generator: the fields of the prompt `answer_fragment` (id, title, citation,
+section, text). The kit cuts `text` to the generator's `max_chars`.
+"""
+fragment_hook(r, id) = (id=id, title=r.title, citation=r.citation, section=section_name(r.section), text=r.text)
 
 include("api.jl")
 include("pages.jl")
@@ -119,31 +124,11 @@ function main()
     steps = lim.max_steps
     conversations = Conversations(; max_steps=steps)
 
-    generator = nothing
-    gen_api = String(rstrip(strip(get(ENV, "REPOSMX_GENERATOR_API", "")), '/'))
-    gen_model = strip(get(ENV, "REPOSMX_GENERATOR", ""))
-    if !isempty(gen_api) && !(gen_model in ("", "0"))
-        extra = strip(get(ENV, "REPOSMX_GENERATOR_EXTRA", "{\"enable_thinking\": false}"))
-        extra = Dict{String,Any}(String(k) => v for (k, v) in JSON.parse(extra))
-        generator = Generator(gen_api, gen_model; api=:openai, name=get(ENV, "REPOSMX_GENERATOR_NAME", gen_model),
-                              key=strip(get(ENV, "REPOSMX_GENERATOR_KEY", "")), extra,
-                              fragments=lim.fragments, max_queue=lim.answer_queue,
-                              suggestions=lim.suggestions, concurrent=lim.writers, max_silence=120)
-        try
-            secs = @elapsed probe_generator(generator)
-            println("generator: ", generator.model, " at ", generator.url, ", reads ", generator.fragments, " fragments, ", generator.concurrent,
-                    " at once (", round(secs; digits=1), " s the first answer)")
-        catch e
-            e isa GeneratorError || rethrow()
-            @warn "no generator: serving only the search" reason = e.msg
-            generator = nothing
-        end
-    else
-        println("no generator (REPOSMX_GENERATOR_API or REPOSMX_GENERATOR is missing): only the search")
-    end
+    # The generator (RAGKit): with REPOSMX_GENERATOR_API, an OpenAI-compatible service; without it, Ollama on this machine.
+    generator = generator_from_env(; max_steps=steps)
 
     println("opening the corpus:")
-    encoder = Dense.QueryEncoder(get(ENV, "OLLAMA_URL", "http://127.0.0.1:11434"), get(ENV, "OLLAMA_MODEL", "qwen3-embedding:0.6b-fp16"))
+    encoder = Encoder()                          # RAGKit: rag.toml [encoder], OLLAMA_URL and OLLAMA_MODEL
     secs = @elapsed store = open_store(; data_dir=get(ENV, "REPOSMX_DATA", joinpath(root, data_name("folders.data"), data_name("folders.repos"))),
                                        index_dir=get(ENV, "REPOSMX_INDEX", joinpath(root, data_name("folders.data"), data_name("folders.index"))), encoder,
                                        metadisciplines_dir=joinpath(root, data_name("folders.metadisciplines")))

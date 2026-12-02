@@ -9,8 +9,8 @@ The dense index of the documents (docs/plan-rag-web.md, sections 3 and 4). Three
 2. `colab/codifica_cli.sh` encodes the texts with Qwen3-Embedding-0.6B in Colab and brings back
    one file of vectors per shard.
 3. [`build_dense_project`](@ref) builds the dense project from the units and the vectors, and
-   [`open_dense`](@ref), [`encode_query`](@ref), [`search_dense`](@ref) and
-   [`search_among_documents`](@ref) search it.
+   [`open_dense`](@ref), [`search_dense`](@ref) and
+   [`search_among_documents`](@ref) search it (the query vector comes from the web demo's encoder, RAGKit).
 
 Layout of `<index_dir>/dense/` (with the other derived data, not among the repositories of
 `data_dir`):
@@ -38,7 +38,7 @@ using ..Corpus: is_text_document
 using ..EngineIndex: doc_key_of, CTI_FOLLOWERS, create_partition_followers!
 
 export dense_dir, export_units, DOCS_DENSE, build_dense_project, DenseIndex, open_dense, close_dense,
-       QueryEncoder, encode_query, search_dense, search_among_documents, cti_values, METADISCIPLINE_FOLLOWER, DIM
+       search_dense, search_among_documents, cti_values, METADISCIPLINE_FOLLOWER, DIM
 
 dense_dir(index_dir::AbstractString=DEFAULT_INDEX_DIR) = joinpath(index_dir, "dense")
 
@@ -324,59 +324,6 @@ close_dense(d::DenseIndex) = SSE.close_project!(d.handle)
 # ---------------------------------------------------------------------------------------------
 # Queries
 
-"""
-    QUERY_INSTRUCTION
-
-What Qwen3-Embedding is told before a query. The documents were encoded without an
-instruction, as the model asks. To be measured with the test set (docs/plan-rag-web.md,
-section 5).
-"""
-const QUERY_INSTRUCTION = "Instruct: Dada una pregunta o un tema, recupera fragmentos de tesis, artículos y otros documentos académicos que lo traten\nQuery: "
-
-"""
-    QueryEncoder(url="http://127.0.0.1:11434", model="qwen3-embedding:0.6b-fp16"; max_cache=2000)
-
-Encodes queries with Ollama, the same model the documents were encoded with in Colab
-(`colab/codifica_colab.py` checks once, before encoding, that both give the same vectors). The
-instruction is prepended by hand, and Ollama adds the end-of-text token itself. Repeated queries
-come from a small cache.
-"""
-struct QueryEncoder
-    url::String
-    model::String
-    cache::Dict{String,Vector{Float32}}
-    lock::ReentrantLock
-    max_cache::Int
-end
-
-QueryEncoder(url::AbstractString="http://127.0.0.1:11434", model::AbstractString="qwen3-embedding:0.6b-fp16"; max_cache::Int=2000) =
-    QueryEncoder(String(rstrip(url, '/')), String(model), Dict{String,Vector{Float32}}(), ReentrantLock(), max_cache)
-
-"""
-    encode_query(enc, query) -> Vector{Float32}
-
-The normalized vector of `query`, with [`QUERY_INSTRUCTION`](@ref) in front.
-"""
-function encode_query(enc::QueryEncoder, query::AbstractString)
-    key = String(query)
-    v = lock(() -> get(enc.cache, key, nothing), enc.lock)
-    v === nothing || return v
-    body = JSON.json(Dict("model" => enc.model, "input" => [QUERY_INSTRUCTION * key], "truncate" => true,
-                          "options" => Dict("num_ctx" => 4096)))
-    resp = HTTP.post(enc.url * "/api/embed", ["Content-Type" => "application/json"], body;
-                     connect_timeout=5, request_timeout=60, status_exception=false)
-    resp.status == 200 || error("Ollama answered $(resp.status) at $(enc.url): $(first(String(resp.body), 300))")
-    e = JSON.parse(String(resp.body))["embeddings"]
-    v = Float32.(only(e))
-    n = norm(v)
-    (length(v) == DIM && isfinite(n) && n > 0) || error("invalid query vector (dimension $(length(v)), norm $n)")
-    v ./= n
-    lock(enc.lock) do
-        length(enc.cache) >= enc.max_cache && empty!(enc.cache)
-        enc.cache[key] = v
-    end
-    return v
-end
 
 """
     search_dense(d, qvec, k; repo=nothing, cti=nothing, per_document=2) -> Vector{NamedTuple}
