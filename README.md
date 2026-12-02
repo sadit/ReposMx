@@ -91,7 +91,6 @@ Las llamadas que reemplazan a los antiguos subcomandos:
 | `update-db` | `harvest_all(); download_all_files(); parse_all_documents()` |
 | `prepare-index` | `build_all_corpus(); build_search_index()` |
 | `update-all` | los dos anteriores, en ese orden |
-| `serve --port N` | `start_server(port=8000)` |
 | `status` | `ReposMx.Storage.get_repo_stats()` (cobertura por repositorio) |
 
 Por ejemplo, una actualización completa de dos repositorios:
@@ -115,29 +114,10 @@ search_authors(engine, "garcia")
 close(engine)
 ```
 
-### 3. Servidor web y API
+### 3. El demo web
 
-```bash
-julia --project=. -t auto -e 'using ReposMx; start_server(port=8000)'
-```
-
-Abre `http://localhost:8000` para la interfaz web (búsqueda, autores, citas, estadísticas y una
-consola en el navegador que replica los comandos de la antigua shell). El demo actual, con búsqueda
-densa y respuestas redactadas, es el de `web/` (`web/serve.sh`; ver `docs/plan-rag-web.md`).
-
-Endpoints principales del API REST:
-
-```
-GET /api/search?q=...&repo=...&doc_type=...&top=10
-GET /api/authors?q=...&top=10
-GET /api/authors/topic?q=...&top=10
-GET /api/authors/similar?q=...&top=10
-GET /api/references?q=...&repo=...&top=10
-GET /api/document/references?doc_idx=123
-GET /api/document/paragraphs?doc_idx=123&q=...
-GET /api/info?repo=...
-GET /api/stats
-```
+El servidor web anterior (`start_server` y su interfaz en `assets/`) se borró el 2026-12-02: el demo es el de `web/`
+(`web/serve.sh`, búsqueda densa y respuestas redactadas; ver `docs/plan-rag-web.md`).
 
 ### 4. Como librería de Julia
 
@@ -172,10 +152,8 @@ ReposMx/
 │   ├── Indexing.jl        # Construcción de los índices y de la base RocksDB
 │   ├── DB.jl              # Persistencia embebida (RocksDB)
 │   ├── Search.jl          # Motor de búsqueda
-│   ├── Wikipedia.jl       # Tarjetas de contexto (ES/EN)
-│   └── Server.jl          # Servidor HTTP y API
+│   └── Wikipedia.jl       # Tarjetas de contexto (ES/EN)
 ├── web/                  # El demo (ReposMxWeb): búsqueda densa y respuestas redactadas
-├── assets/               # Frontend de la interfaz web
 ├── repos.json             # Catálogo de repositorios institucionales (OAI-PMH endpoints)
 └── data/                  # Corpus e índices generados localmente (no se distribuye en git)
 ```

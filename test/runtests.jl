@@ -46,7 +46,7 @@ using JSON3
         end
     end
 
-    @testset "Corpus.record_link and the private fields of the web (isolated)" begin
+    @testset "Corpus.record_link (isolated)" begin
         rl = ReposMx.Corpus.record_link
         @test rl("""<dc:identifier>El Cotidiano, año 1</dc:identifier><dc:identifier>http://hdl.handle.net/11191/100</dc:identifier>""") ==
               "http://hdl.handle.net/11191/100"
@@ -59,9 +59,6 @@ using JSON3
         @test rl("""<identifier>https://r.mx/x?a=1&amp;b=2</identifier>""") == "https://r.mx/x?a=1&b=2"
         @test rl("<dc:title>sin liga</dc:title>") == ""
 
-        p = ReposMx.Server.public(Dict("hits" => [Dict("id" => "1", "file" => "/data/x.pdf", "fulltext_file" => "/data/x.txt",
-                                                       "liga" => "http://hdl.handle.net/1")]))
-        @test p["hits"][1] == Dict{String,Any}("id" => "1", "liga" => "http://hdl.handle.net/1")
     end
 
     @testset "Corpus: document types from all the dc:type values (isolated)" begin

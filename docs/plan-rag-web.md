@@ -295,3 +295,7 @@ Igual que en RAG-Ambiental (commit `948e02a` allá):
   RAG-Legistlan; antes, de las carpetas de `~/Research`. Mismo código (`1c0f4db`, 0.2.0): comprobado en una instancia
   aparte contra la captura del demo en servicio (17 páginas y llamadas iguales). El núcleo (`Project.toml` de la raíz)
   sigue con sus rutas a `~/Research` para desarrollarlo; sólo el entorno del demo cambió.
+- **Sin servidor viejo (2026-12-02, decisión del usuario):** se borraron `src/Server.jl` (`start_server`, el servidor
+  HTTP anterior al demo), `assets/` (su interfaz, con la consola que imitaba la línea de comandos) y
+  `~/.reposmx_history`. El único demo es `web/`. En servicio desde las 11:26 con RAGKit y sin nombres viejos (apagado
+  1 min 21 s; bitácora anterior en `data/web/server.log.2`): igual a la captura previa.
