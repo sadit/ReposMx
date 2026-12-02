@@ -134,6 +134,18 @@ const ASSIGNMENT_FIELDS = ("document", "metadisciplines")
 const OPTIONAL_FIELDS = ("name_en", "description", "shared", "jaccard")       # not every file brings them
 
 """
+    disclaimer(key; values...) -> String
+
+A phrase of the project's disclaimer in the UI language (rag.toml, `[disclaimer.<lang>]`); `{name}` is filled by
+keyword, as in `t`. It fails if the file lacks it; `check_data_names` checks at startup every key the code asks for.
+"""
+function disclaimer(key::AbstractString; kwargs...)
+    d = get(get(PROJECT[], "disclaimer", Dict{String,Any}()), LANG[], nothing)
+    (d isa AbstractDict && haskey(d, key)) || error("$(PROJECT_FILE[]) has no disclaimer.$(LANG[]).$key")
+    isempty(kwargs) ? String(d[key]) : fill_template(String(d[key]), kwargs)
+end
+
+"""
 Fails if the code asks for a data name that rag.toml does not have: every literal `data_name("…")`, `dget(d, "…")`, `rec_str(m, "…")` and
 `hit_field(h, "…")` in the .jl files of `dir`, and the fields of the metadisciplines tables (keys built at run time,
 `"metadisciplines.node." * f`, are checked here).
@@ -149,6 +161,9 @@ function check_data_names(dir::AbstractString)
         end
         for m in eachmatch(r"\b(?:dget|hit_field|rec_str)\(\s*[^,\"()]+,\s*\"([^\"$]+)\"", code)
             try data_name(m.captures[1]) catch; push!(missing_keys, "$(basename(f)): $(m.captures[1])") end
+        end
+        for m in eachmatch(r"\bdisclaimer\(\s*\"([^\"$]+)\"\s*[;),]", code)
+            try disclaimer(m.captures[1]) catch; push!(missing_keys, "$(basename(f)): disclaimer.$(LANG[]).$(m.captures[1])") end
         end
     end
     for (t, fields) in (("group", GROUP_FIELDS), ("node", NODE_FIELDS), ("link", LINK_FIELDS), ("assignment", ASSIGNMENT_FIELDS)), f in fields

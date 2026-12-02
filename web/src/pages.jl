@@ -268,8 +268,8 @@ function page(s, current::Symbol, title::AbstractString, body::AbstractString; h
         $heading
         $body
         <footer class="mt-10 border-t border-borde pt-4 text-xs leading-relaxed text-tenue">
-          $(t("pages.footer.demo"))$(s.generator === nothing ? "" : t("pages.footer.generated"))
-          $(t("pages.footer.not_saved"))
+          $(disclaimer("demo"))$(s.generator === nothing ? "" : disclaimer("generated"))
+          $(disclaimer("not_saved"))
           $(t("pages.footer.data_before")) <a href="$SITE_URL" target="_blank" rel="noopener" class="$LINK_CLASS">$(t("pages.footer.site_link"))</a>.
         </footer>
       </div>

@@ -287,3 +287,4 @@ Igual que en RAG-Ambiental (commit `948e02a` allá):
   precompilar). En servicio desde las 09:52 (apagado 1 min 32 s; bitácora anterior en `data/web/server.log.1`):
   todas las páginas y la API iguales a la captura previa, la ruta de las disciplinas incluida, salvo los nombres de
   `/api/metadisciplines`.
+- El **aviso** (el pie de cada página: qué es el demo y qué no, qué se registra) también es del proyecto («el disclaimer también debe ir en el toml», 2026-12-02): `rag.toml`, `[disclaimer.<idioma>]`; el código lo pide con `disclaimer("demo")` y el arranque revisa que estén todas las frases. Comprobado en instancias aparte: el pie, igual al del demo en servicio. Sin reiniciar todavía (a pedido del usuario): los demos en servicio siguen con el código anterior.

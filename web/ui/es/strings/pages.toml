@@ -49,9 +49,7 @@ filter_placeholder = "Filtra por área, campo o disciplina"
 filter_aria = "Filtrar disciplinas"
 
 [footer]
-demo = "Demo de investigación sobre los repositorios institucionales mexicanos que publican por OAI-PMH. Cada resultado lleva a su registro en el repositorio de origen; este sitio no comparte los documentos."
-generated = " La respuesta redactada es texto generado por un modelo y puede estar equivocada."
-not_saved = "Las conversaciones no se guardan: se pierden al cerrar la página o al reiniciarse el servicio."
+# The disclaimer itself is the project's: rag.toml, [disclaimer.<lang>].
 data_before = "Los datos y la metodología están en"
 site_link = "el sitio de ReposMx"
 
