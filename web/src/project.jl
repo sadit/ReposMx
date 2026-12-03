@@ -19,9 +19,12 @@ function setting(key::AbstractString)
     node
 end
 
-"The app's settings in rag.toml (`[documents]`, `[cti]`); run by every `load_project!` (registered in `__init__`)."
+"The collections a conversation searches (rag.toml `[collections] order`): the profiles name them."
+collection_keys() = String.(setting("collections.order"))
+
+"The app's settings in rag.toml (`[documents]`, `[cti]`, `[collections]`); run by every `load_project!` (registered in `__init__`)."
 function load_settings!(p::AbstractDict)
-    for key in ("documents.public_section", "cti.levels", "cti.discipline")
+    for key in ("documents.public_section", "cti.levels", "cti.discipline", "collections.order")
         setting(key)
     end
     setting("cti.discipline") in setting("cti.levels") || error("$(project_file()): cti.discipline is not among cti.levels")

@@ -1,0 +1,7 @@
+# Perfiles de quien pregunta (RAGKit; RAG-Ambiental, PLAN.md 2.38): su nombre y lo que hace, como los ve el visitante.
+# Sus ajustes (colecciones, k…) están en rag.toml, [profiles.*]; el texto de sus instrucciones, en prompts/profile/. Con
+# un solo perfil la página no muestra selector.
+
+[general]
+name = "General"
+description = "Busca en las fichas y en las partes del texto de los documentos, y redacta sin suponer quién pregunta."

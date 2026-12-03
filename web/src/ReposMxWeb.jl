@@ -9,7 +9,10 @@ faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) w
 - `project.jl`: what is particular to ReposMx in `rag.toml`: its settings and the mapping of its data to the code's names.
 - `corpus_store.jl`: opens the index and searches documents, authors and references; it knows nothing of HTTP.
 - the generator (the answer written with the fragments found) is RAGKit's; here only `fragment_hook`.
-- `conversation.jl`: the conversations (steps of question, search and answer).
+- the profiles of whoever asks (k, the wording of the model's instructions) are RAGKit's, read from `rag.toml`
+  `[profiles]` (`setup_profiles!`); each conversation keeps a copy. One profile, `general`, so the page shows no selector.
+- the conversations and what each step records (times, cost, versions, the model's request) are RAGKit's;
+  `conversation.jl` has this demo's `Step`. No saved sessions here.
 - `api.jl`: JSON face (`/api/...`).
 - `pages.jl`: HTML face (htmx, Alpine.js, Tailwind).
 
@@ -30,7 +33,7 @@ include("conversation.jl")
 struct Service
     store::CorpusStore
     generator::Union{Nothing,Generator}  # `nothing`: search only
-    conversations::Conversations
+    conversations::Conversations{Step}
     prefix::String                       # "" or "/reposmx": under which path the demo lives
     slots::Base.Semaphore                # simultaneous searches
     show_text::Bool                      # show the text of the parts of the full text (no: the user's decision)
@@ -52,6 +55,9 @@ fragment_hook(r, id) = (id=id, title=r.title, citation=r.citation, section=secti
 
 include("api.jl")
 include("pages.jl")
+
+"Reads the factory profiles (RAGKit, rag.toml `[profiles]`). After `load_ui!` and `load_project!`."
+setup_profiles!() = load_profiles!(; collections=collection_keys())
 
 function routes()
     Oxygen.get(guarded(api_search), "/api/search")
@@ -76,7 +82,7 @@ end
 """
     main()
 
-The project's particulars (settings, the data's names, limits) are in `web/rag.toml` (another file: `REPOSMX_CONFIG`); the
+The project's particulars (settings, profiles, the data's names, limits) are in `web/rag.toml` (another file: `REPOSMX_CONFIG`); the
 environment variables below that set a limit override the file.
 
 Configuration by environment variables: `REPOSMX_LANG` (the language of the UI, `web/ui/<lang>/`; `es`),
@@ -111,8 +117,10 @@ function main()
     println("project: ", project_name(), " (", project_file(), "); users ",
             lim.users_enabled ? "on" : "off (the limits of [users] are not enforced yet)")
 
+    setup_profiles!()
+    println("profiles: ", join((profile_name(p.key) for p in profiles()), ", "))
     steps = lim.max_steps
-    conversations = Conversations(; max_steps=steps)
+    conversations = Conversations{Step}(nothing; max_steps=steps, step_dict)
 
     # The generator (RAGKit): with REPOSMX_GENERATOR_API, an OpenAI-compatible service; without it, Ollama on this machine.
     generator = generator_from_env(; max_steps=steps)
@@ -123,6 +131,9 @@ function main()
                                        index_dir=get(ENV, "REPOSMX_INDEX", joinpath(root, data_name("folders.data"), data_name("folders.index"))), encoder,
                                        metadisciplines_dir=joinpath(root, data_name("folders.metadisciplines")))
     println("corpus opened in ", round(secs; digits=1), " s")
+    # what every step names as the versions it ran with (RAGKit): the kit, this app, the engine, the models, the prompts
+    record_versions!(; app_dir=dirname(@__DIR__), encoder, generator)
+    println("versions: ", versions_key(), " (app ", get(versions()["app"], "commit", versions()["app"]), get(versions()["app"], "dirty", false) ? ", with changes" : "", ")")
 
     SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(lim.concurrent_searches),
                         get(ENV, "REPOSMX_SHOW_TEXT", "0") == "1", now())

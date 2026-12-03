@@ -667,8 +667,8 @@ version = "2.11.3"
     Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 
 [[deps.RAGKit]]
-deps = ["Dates", "HTTP", "JSON", "Oxygen", "SHA", "TOML"]
-git-tree-sha1 = "54ea40134519c3f8860df8d3ba6a962c1c5868b1"
+deps = ["Dates", "HTTP", "JSON", "Oxygen", "RocksDB", "SHA", "TOML"]
+git-tree-sha1 = "488dc08a1927d9b2375adedabfa0290a7f8df6a6"
 repo-rev = "main"
 repo-url = "git@github.com:sadit/RAGKit.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"

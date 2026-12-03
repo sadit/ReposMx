@@ -12,13 +12,16 @@ end
 
 struct SearchRequest
     q::String
+    profile::Profile        # the one asked for, or the default (RAGKit's profiles)
+    explicit::Bool          # the request named it; if not, following a conversation, its copy applies
     mode::Symbol
     repo::String
     cti::Union{Nothing,Pair{String,String}}   # level => value of the CTI classification
     meta::String            # key of the metadiscipline ("" = no filter)
     author::String          # consolidated id of the author in whose output to search ("" = in everything)
-    k::Int
-    per_document::Int
+    k::Union{Nothing,Int}   # asked for; `nothing`: the profile's
+    per_document::Union{Nothing,Int}
+    retrieval::Union{Nothing,String}
     conv::String            # the conversation being followed ("" = a new one)
 end
 
@@ -30,14 +33,24 @@ function int_param(v::AbstractString, name, range)
     n
 end
 
-"Reads and validates `q`, `mode`, `repo`, `cti`, `meta`, `author`, `k`, `per_document` and `conv`; `no_query` admits an empty `q` (for listing)."
-function parse_request(req::HTTP.Request, s; k_def::Int=10, no_query::Bool=false)
-    q, repo, author, k, pd, conv = "", "", "", k_def, 2, ""
-    cti, meta = nothing, ""
+"""
+Reads and validates `q`, `profile` (a key of `/api/collections`; the default one if not given), `mode`, `repo`, `cti`,
+`meta`, `author`, `k`, `per_document`, `retrieval` (these three, the profile's if not given: 10, 2 and combined in the
+factory one) and `conv`; `no_query` admits an empty `q` (for listing).
+"""
+function parse_request(req::HTTP.Request, s; no_query::Bool=false)
+    q, repo, author, k, pd, conv = "", "", "", nothing, nothing, ""
+    cti, meta, profile, retrieval = nothing, "", nothing, nothing
     mode = first(modes(s.store))
     for (key, v) in query_pairs(req)
         if key == "q"
             q = String(strip(v))
+        elseif key == "profile"
+            profile = factory_profile(strip(v))
+            profile === nothing && throw(RequestError(t("api.profile_must_be"; list=join((x.key for x in profiles()), ", "))))
+        elseif key == "retrieval"
+            retrieval = String(strip(v))
+            retrieval in RETRIEVALS || throw(RequestError(t("api.retrieval_must_be"; list=join(RETRIEVALS, ", "))))
         elseif key == "mode"
             mode = Symbol(v)
             mode in modes(s.store) || throw(RequestError(t("api.mode_must_be"; list=join(modes(s.store), ", "))))
@@ -62,7 +75,7 @@ function parse_request(req::HTTP.Request, s; k_def::Int=10, no_query::Bool=false
     length(q) > MAX_QUERY && throw(RequestError(t("api.query_too_long"; max=MAX_QUERY)))
     (isempty(repo) || repo in s.store.repos) || throw(RequestError(t("api.unknown_repo"; repo)))
     length(author) > 200 && throw(RequestError(t("api.invalid_author")))
-    SearchRequest(q, mode, repo, cti, meta, author, k, pd, conv)
+    SearchRequest(q, something(profile, default_profile()), profile !== nothing, mode, repo, cti, meta, author, k, pd, retrieval, conv)
 end
 
 "`level:value` (for example `disciplina:CIENCIA DE LOS ORDENADORES`) to `level => value`, validated against the store. (The levels and the values are data.)"
@@ -85,12 +98,14 @@ function author_of(s, ref::AbstractString)
     a
 end
 
-"Runs the search with the service's slots and leaves a line in the log, without the query text."
-function run_search(s, p::SearchRequest)
+"Runs the search with the service's slots and the profile's settings, and leaves a line in the log, without the query text."
+function run_search(s, p::SearchRequest, profile::Profile=p.profile)
+    k = something(p.k, profile.k)
     secs = @elapsed r = Base.acquire(s.slots) do
-        search(s.store, p.q; mode=p.mode, repo=p.repo, cti=p.cti, meta=p.meta, author=author_of(s, p.author), k=p.k, per_document=p.per_document)
+        search(s.store, p.q; mode=p.mode, repo=p.repo, cti=p.cti, meta=p.meta, author=author_of(s, p.author), k,
+               per_document=something(p.per_document, profile.per_document), retrieval=something(p.retrieval, profile.retrieval))
     end
-    log_line("search mode=", p.mode, isempty(p.author) ? "" : " author", " k=", p.k, " results=", length(r.results), " ms=", round(Int, 1000secs))
+    log_line("search mode=", p.mode, isempty(p.author) ? "" : " author", " k=", k, " results=", length(r.results), " ms=", round(Int, 1000secs))
     r
 end
 
@@ -99,6 +114,7 @@ The next step of a conversation: follows `p.conv`'s or starts one; searches the 
 not enter the search) and adds the step. Returns the conversation and the number of the step.
 """
 function new_step!(s, p::SearchRequest)
+    tr = Trace()                                               # its times start now
     cs = s.conversations
     c = nothing
     if !isempty(p.conv)
@@ -106,9 +122,11 @@ function new_step!(s, p::SearchRequest)
         c === nothing && throw(NoConversation())
         length(c.steps) >= cs.max_steps && throw(StepLimit(cs.max_steps))        # before searching
     end
-    r = run_search(s, p)
-    c === nothing && (c = new_conversation!(cs))
-    c, add_step!(cs, c, Step(r))
+    profile = !p.explicit && c !== nothing ? c.profile : p.profile          # following without naming one: the conversation's
+    r = run_search(s, p, profile)
+    stamp!(tr, "searched")
+    c === nothing && (c = new_conversation!(cs, nothing, profile))
+    c, add_step!(cs, c, Step(r, profile, tr), profile)
 end
 
 "A line in the server log: the time and what is given. (Also, with an `Answer`, one line per written answer.)"
@@ -142,15 +160,6 @@ as_dict(s, r::SearchResponse) = Dict{String,Any}(
     "query" => r.query, "mode" => String(r.mode), "repo" => r.repo, "cti" => cti_dict(r.cti), "metadiscipline" => metadiscipline_dict(s, r.meta), "author" => as_dict(s, r.author),
     "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "results" => [as_dict(s, x) for x in r.results])
 
-as_dict(s, r::Answer) = Dict{String,Any}(
-    "text" => r.text, "fragments_read" => r.read, "cited" => r.cited, "cached" => r.cached, "suggestions" => r.suggestions,
-    "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "tokens" => r.tokens)
-
-as_dict(s, p::Step) = Dict{String,Any}(
-    "query" => p.query, "mode" => String(p.mode), "repo" => p.repo, "cti" => cti_dict(p.cti), "metadiscipline" => metadiscipline_dict(s, p.meta), "author" => as_dict(s, p.author),
-    "ms" => Dict(k => round(v; digits=1) for (k, v) in p.ms), "results" => [as_dict(s, x) for x in p.results],
-    "answer" => as_dict(s, p.answer))
-
 fail(msg, status) = Oxygen.json(Dict("error" => msg); status)
 
 "Wraps a route: request errors are 400, the encoder's 503 and anything else 500 without detail."
@@ -171,36 +180,49 @@ function guarded(f, on_error=fail)
     end
 end
 
-api_search(req::HTTP.Request) = (s = SERVICE[]; Oxygen.json(as_dict(s, run_search(s, parse_request(req, s)))))
+function api_search(req::HTTP.Request)
+    s = SERVICE[]
+    p = parse_request(req, s)
+    d = as_dict(s, run_search(s, p))
+    d["profile"] = profile_dict(p.profile)
+    Oxygen.json(d)
+end
 
 """
 A whole conversation step: the search and the written answer (`answer`). Without `conv` it starts a conversation; the
 reply carries `conv` and `step` to follow it. It waits for the end. The page does not use this route but the stream of
-`/answer-stream`.
+`/answer-stream`. The step comes as in `/api/conversation` (with `requests=1`, with the model's request).
 """
 function api_answer(req::HTTP.Request)
     s = SERVICE[]
     s.generator === nothing && return fail(t("api.no_generator"), 503)
     c, n = new_step!(s, parse_request(req, s))
     p = c.steps[n]
-    d = as_dict(s, p)
-    d["conv"], d["step"], d["max_steps"] = c.id, n, s.conversations.max_steps
-    d["first_fragment"] = fragments_before(c, n) + 1
     if !isempty(p.results)
-        secs = @elapsed ans = write_answer(s.generator, p.query, p.results, fragment_hook; base=fragments_before(c, n), history=history(s.conversations, c, n),
-                                           suggest=n < s.conversations.max_steps)
-        set_answer!(s.conversations, p, ans)
+        # with the conversation's profile and history; if another question no longer fits, none is proposed (RAGKit, answer_step!)
+        secs = @elapsed ans = answer_step!(s.conversations, c, n, s.generator, fragment_hook)
         log_line(ans, secs, n)
-        d["answer"] = as_dict(s, ans)
     end
+    d = step_json(s.conversations, p; requests=asks_requests(req))
+    d["conv"], d["step"], d["max_steps"] = c.id, n, s.conversations.max_steps
+    d["profile"] = profile_dict(c.profile)
+    d["first_fragment"] = fragments_before(c, n) + 1
     Oxygen.json(d)
 end
 
+"Whether the request asks for the model requests of each step (`requests=1`): they are long, so they come only when asked."
+asks_requests(req::HTTP.Request) = get(Dict(query_pairs(req)), "requests", "0") == "1"
+
+"""
+A whole conversation, by `id`, as RAGKit gives it (`conversation_dict`: schema, created and updated, the versions its
+steps ran with, the profile copy and the steps with their times, cost and answer) plus `max_steps`. With `requests=1`,
+each step brings the model's request too; without it, its SHA-1.
+"""
 function api_conversation(req::HTTP.Request)
     s = SERVICE[]
     c = live_conversation(s.conversations, get(Dict(query_pairs(req)), "id", ""))
     c === nothing && throw(NoConversation())
-    Oxygen.json(Dict{String,Any}("max_steps" => s.conversations.max_steps, "steps" => [as_dict(s, p) for p in c.steps]))
+    Oxygen.json(merge(conversation_dict(s.conversations, c; requests=asks_requests(req)), Dict{String,Any}("max_steps" => s.conversations.max_steps)))
 end
 
 function list_query(req, s)
@@ -236,7 +258,8 @@ api_collections(req::HTTP.Request) = (s = SERVICE[]; Oxygen.json(Dict(
     "document_modes" => String.(collect(modes(s.store))),
     "repos" => s.store.repos,
     "cti" => Dict(n => [Dict("value" => x.name, "documents" => x.items) for x in v] for (n, v) in s.store.cti),
-    "generator" => s.generator === nothing ? nothing : s.generator.name, "max_steps" => s.conversations.max_steps)))
+    "generator" => s.generator === nothing ? nothing : s.generator.name, "max_steps" => s.conversations.max_steps,
+    "profiles" => [profile_dict(p) for p in profiles()])))
 
 "The graph of the metadisciplines: `nodes` (id, name, name_en, description, color, size (its documents), words, position) and `links` (source, target, similarity, shared, jaccard), with the code's names (project.jl maps the file's)."
 function api_metadisciplines(req::HTTP.Request)
@@ -253,5 +276,5 @@ function api_health(req::HTTP.Request)
                                     Dict("model" => s.generator.model, "fragments" => s.generator.fragments, "concurrent" => s.generator.concurrent,
                                          "queued" => s.generator.queue[], "suggestions" => s.generator.suggestions),
                      "conversations" => Dict("live" => lock(() -> length(s.conversations.live), s.conversations.lock), "max_steps" => s.conversations.max_steps),
-                     "project" => project_name(), "limits" => limits_dict()))
+                     "project" => project_name(), "limits" => limits_dict(), "versions" => versions(), "versions_key" => versions_key()))
 end

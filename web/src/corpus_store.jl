@@ -219,7 +219,7 @@ end
 
 
 """
-    search(store, query; mode, repo, cti, meta, author, k, per_document) -> SearchResponse
+    search(store, query; mode, repo, cti, meta, author, k, per_document, retrieval) -> SearchResponse
 
 - `:dense`: the query vector against the parts of each document (record, start and end), at most
   `per_document` of the same document. With `author`, the comparison is exact against the parts of their
@@ -227,10 +227,14 @@ end
 - `:bm25`: words over the record (title, abstract, keywords and conclusions of the entry).
 
 `repo` limits to one repository ("" = all); with `author` it is not used.
+
+`retrieval` (the profile's, RAGKit): `"combined"` or `"per_collection"`. There is one collection here (`documents`, the
+parts of every document; rag.toml `[collections]`), so both are the first `k` of it: the same search.
 """
 function search(s::CorpusStore, query::AbstractString; mode::Symbol=:dense, repo::AbstractString="",
                 cti::Union{Nothing,Pair{String,String}}=nothing, meta::AbstractString="", author::Union{Nothing,Author}=nothing,
-                k::Int=10, per_document::Int=2)
+                k::Int=10, per_document::Int=2, retrieval::AbstractString="combined")
+    retrieval in RETRIEVALS || throw(ArgumentError("unknown retrieval: $retrieval"))
     author === nothing || ((cti, meta) = (nothing, ""))     # inside an author's output it is not filtered by classification
     mode in modes(s) || throw(ArgumentError(t("core.mode_unavailable"; mode=mode)))
     ms = Dict{String,Float64}()

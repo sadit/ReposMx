@@ -883,12 +883,10 @@ function answer_stream(stream::HTTP.Stream)
             send(sse_event("done", Dict("note" => "", "cited" => c.steps[n].answer.cited,
                                         "suggestions" => n < s.conversations.max_steps ? c.steps[n].answer.suggestions : String[])))
         else
-            p = c.steps[n]
-            r = write_answer(g, p.query, p.results, fragment_hook; base=fragments_before(c, n), history=history(s.conversations, c, n),
-                             suggest=n < s.conversations.max_steps,
+            # with the conversation's profile and history; if another question no longer fits, none is proposed (RAGKit, answer_step!)
+            r = answer_step!(s.conversations, c, n, g, fragment_hook;
                              on_chunk=x -> send(sse_event("text", x)),
                              on_state=(e, k) -> send(e === :heartbeat ? ": heartbeat\n\n" : sse_event(get(SSE_STATE_EVENTS, e, String(e)), k)))
-            set_answer!(s.conversations, p, r)
             log_line(r, time() - t0, n)
             send(sse_event("done", Dict("note" => r.cached ? "" : t("pages.stream.written_in"; s=round(Int, time() - t0)),
                                         "cited" => r.cited, "suggestions" => r.suggestions)))

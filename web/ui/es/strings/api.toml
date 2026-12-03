@@ -1,6 +1,8 @@
 # Mensajes de la cara JSON (web/src/api.jl) y de los errores que también ven las páginas: lo que recibe quien llama.
 
 mode_must_be = "modo debe ser uno de: {list}"
+profile_must_be = "perfil debe ser uno de: {list}"
+retrieval_must_be = "retrieval debe ser uno de: {list}"
 int_range = "{name} debe ser un entero entre {lo} y {hi}"
 missing_query = "falta la consulta (q)"
 query_too_long = "la consulta pasa de {max} caracteres"
