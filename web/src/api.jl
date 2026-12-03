@@ -4,7 +4,13 @@
 # comes from ui/<lang>/strings/api.toml.
 
 const MAX_QUERY = 1000       # characters
-const MAX_K = 50
+const MAX_LIST_SIZE = 50      # of the lists of authors and of references (their `list_size`)
+const LIST_SIZE = 20          # the list size when none is asked for
+"""
+API parameters that no longer exist: asking for one is an error, not ignored (2026-12-03: `k` is now `reading` in the
+search and `list_size` in the lists of authors and of references).
+"""
+const REMOVED_PARAMS = ("k",)
 
 struct RequestError <: Exception
     msg::String
@@ -19,10 +25,11 @@ struct SearchRequest
     cti::Union{Nothing,Pair{String,String}}   # level => value of the CTI classification
     meta::String            # key of the metadiscipline ("" = no filter)
     author::String          # consolidated id of the author in whose output to search ("" = in everything)
-    k::Union{Nothing,Int}   # asked for; `nothing`: the profile's
+    reading::Union{Nothing,Int}   # how many fragments to read, asked for; `nothing`: the profile's (bounded by the reading_quota)
     per_document::Union{Nothing,Int}
     retrieval::Union{Nothing,String}
     conv::String            # the conversation being followed ("" = a new one)
+    client::String          # "browser" or "other": for the usage log, without keeping who it is
 end
 
 query_pairs(req::HTTP.Request) = [k => v for (k, v) in URIs.queryparampairs(URI(req.target))]
@@ -35,14 +42,16 @@ end
 
 """
 Reads and validates `q`, `profile` (a key of `/api/collections`; the default one if not given), `mode`, `repo`, `cti`,
-`meta`, `author`, `k`, `per_document`, `retrieval` (these three, the profile's if not given: 10, 2 and combined in the
-factory one) and `conv`; `no_query` admits an empty `q` (for listing).
+`meta`, `author`, `reading`, `per_document`, `retrieval` (these three, the profile's if not given: 6, 2 and
+per_collection in the factory one; what is read is never more than the guest's `reading_quota`) and `conv`; `no_query`
+admits an empty `q` (for listing). A parameter that no longer exists (`k`) is an error.
 """
 function parse_request(req::HTTP.Request, s; no_query::Bool=false)
-    q, repo, author, k, pd, conv = "", "", "", nothing, nothing, ""
+    q, repo, author, reading, pd, conv = "", "", "", nothing, nothing, ""
     cti, meta, profile, retrieval = nothing, "", nothing, nothing
     mode = first(modes(s.store))
     for (key, v) in query_pairs(req)
+        key in REMOVED_PARAMS && throw(RequestError(t("api.removed_param"; name=key)))
         if key == "q"
             q = String(strip(v))
         elseif key == "profile"
@@ -63,10 +72,10 @@ function parse_request(req::HTTP.Request, s; no_query::Bool=false)
         elseif key == "meta" && !isempty(strip(v))
             meta = String(strip(v))
             haskey(s.store.meta_docs, meta) || throw(RequestError(t("api.unknown_metadiscipline"; key=meta)))
-        elseif key == "k"
-            k = int_param(v, "k", 1:MAX_K)
+        elseif key == "reading"
+            reading = int_param(v, "reading", 1:PROFILE_MAX_READING)
         elseif key == "per_document"
-            pd = int_param(v, "per_document", 0:MAX_K)
+            pd = int_param(v, "per_document", 0:PROFILE_MAX_READING)
         elseif key == "conv"
             conv = String(strip(v))
         end
@@ -75,7 +84,8 @@ function parse_request(req::HTTP.Request, s; no_query::Bool=false)
     length(q) > MAX_QUERY && throw(RequestError(t("api.query_too_long"; max=MAX_QUERY)))
     (isempty(repo) || repo in s.store.repos) || throw(RequestError(t("api.unknown_repo"; repo)))
     length(author) > 200 && throw(RequestError(t("api.invalid_author")))
-    SearchRequest(q, something(profile, default_profile()), profile !== nothing, mode, repo, cti, meta, author, k, pd, retrieval, conv)
+    SearchRequest(q, something(profile, default_profile()), profile !== nothing, mode, repo, cti, meta, author, reading, pd, retrieval, conv,
+                  client_of(req))
 end
 
 "`level:value` (for example `disciplina:CIENCIA DE LOS ORDENADORES`) to `level => value`, validated against the store. (The levels and the values are data.)"
@@ -98,14 +108,18 @@ function author_of(s, ref::AbstractString)
     a
 end
 
-"Runs the search with the service's slots and the profile's settings, and leaves a line in the log, without the query text."
+"""
+Runs the search with the service's slots and the profile's settings, and leaves a line in the log, without the query
+text. The reading is RAGKit's `effective_reading` (the least of the profile's, the guest's `reading_quota` and the request's).
+"""
 function run_search(s, p::SearchRequest, profile::Profile=p.profile)
-    k = something(p.k, profile.k)
+    rd = effective_reading(profile; reading=p.reading)
     secs = @elapsed r = Base.acquire(s.slots) do
-        search(s.store, p.q; mode=p.mode, repo=p.repo, cti=p.cti, meta=p.meta, author=author_of(s, p.author), k,
+        search(s.store, p.q; mode=p.mode, repo=p.repo, cti=p.cti, meta=p.meta, author=author_of(s, p.author), rd.reading, rd.reading_quota,
                per_document=something(p.per_document, profile.per_document), retrieval=something(p.retrieval, profile.retrieval))
     end
-    log_line("search mode=", p.mode, isempty(p.author) ? "" : " author", " k=", k, " results=", length(r.results), " ms=", round(Int, 1000secs))
+    log_line("search mode=", p.mode, isempty(p.author) ? "" : " author", " reading=", r.allotment.reading, " ", r.allotment.retrieval,
+             " share=", r.allotment.collection_share, " overflow=", overflow(r.allotment), " results=", length(r.results), " ms=", round(Int, 1000secs))
     r
 end
 
@@ -125,8 +139,57 @@ function new_step!(s, p::SearchRequest)
     profile = !p.explicit && c !== nothing ? c.profile : p.profile          # following without naming one: the conversation's
     r = run_search(s, p, profile)
     stamp!(tr, "searched")
+    record_allotment!(tr, r.allotment, length(r.results))          # the reading, its split and its overflow, in the step's cost
     c === nothing && (c = new_conversation!(cs, nothing, profile))
-    c, add_step!(cs, c, Step(r, profile, tr), profile)
+    n = add_step!(cs, c, Step(r, profile, tr), profile)
+    log_event("question", merge!(log_search(p, profile, r; conv=c.id, step=n), trace_log(c.steps[n])))
+    c, n
+end
+
+"What is noted of the fragments of a search in the usage log: where each one is and with what score it came out, not its text."
+fragments_of(rs::Vector{Result}) = [Dict{String,Any}("repo" => r.repo, "doc_id" => r.doc_id, "score" => round(Float64(r.score); digits=4)) for r in rs]
+
+"The filters of a request of documents, as the usage log records them (the CTI as its level and value), and who asks."
+filters_log(p::SearchRequest) = Dict{String,Any}("mode" => String(p.mode), "repo" => p.repo,
+    "cti" => p.cti === nothing ? nothing : Dict("level" => first(p.cti), "value" => last(p.cti)), "metadiscipline" => p.meta, "client" => p.client)
+
+"""
+What the usage log records of a search of documents (RAGKit's usage_log.jl), with the profile copy it went with and how
+its reading was split (`allotment`, RAGKit).
+`collection` is what was searched, as `/api/collections` names it: here "documents"; "authors" and "references" go
+with `log_list_search`.
+"""
+function log_search(p::SearchRequest, profile::Profile, r::SearchResponse; extra...)
+    d = merge!(filters_log(p), Dict{String,Any}("collection" => "documents", "question" => p.q, "author" => r.author === nothing ? "" : r.author.id,
+               "profile" => profile.key, "profile_adjusted" => profile.adjusted, "allotment" => allotment_dict(r.allotment, length(r.results)),
+               "per_document" => something(p.per_document, profile.per_document),
+               "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "fragments" => fragments_of(r.results)))
+    for (k, v) in extra
+        d[String(k)] = v
+    end
+    d
+end
+
+"What the usage log records of a search of authors or of references (`collection`): the question, the repository and what came out (`found`: their identifiers)."
+log_list_search(collection, q, repo, list_size, ms, found, client) =
+    log_event("search", Dict{String,Any}("collection" => collection, "question" => q, "repo" => repo, "list_size" => list_size, "client" => client,
+                                         "ms" => Dict("search" => round(ms; digits=1)), "found" => found))
+
+"What the usage log records of a step besides its own: its times, cost and versions (RAGKit's trace)."
+trace_log(p::Step) = Dict{String,Any}("times" => p.trace.times, "cost" => step_cost(p), "versions" => p.trace.versions)
+
+"""
+The written answer of a step, to the usage log, with the whole request it was written with (and its SHA-1): the
+questions of visitors, whose conversations are not saved, can be reproduced from here.
+"""
+function log_answer(c::Conversation, n::Int, r::Answer, seconds)
+    p = c.steps[n]
+    base = merge(trace_log(p), Dict{String,Any}("conv" => c.id, "step" => n, "question" => p.query, "text" => r.text, "cited" => r.cited,
+                                                "request_sha1" => r.request_sha1, "request" => r.request))
+    r.cached && return log_event("answer", merge(base, Dict{String,Any}("cached" => true)))
+    log_event("answer", merge(base, Dict{String,Any}("fragments_read" => r.read, "suggestions" => r.suggestions, "cached" => false,
+                                                     "tokens" => r.tokens, "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "seconds" => round(seconds; digits=1)));
+              answer_prompt_tokens=get(r.tokens, "prompt", 0), answer_completion_tokens=get(r.tokens, "completion", 0))
 end
 
 "A line in the server log: the time and what is given. (Also, with an `Answer`, one line per written answer.)"
@@ -158,7 +221,9 @@ metadiscipline_dict(s, m) = isempty(m) ? nothing : Dict("key" => m, "name" => me
 
 as_dict(s, r::SearchResponse) = Dict{String,Any}(
     "query" => r.query, "mode" => String(r.mode), "repo" => r.repo, "cti" => cti_dict(r.cti), "metadiscipline" => metadiscipline_dict(s, r.meta), "author" => as_dict(s, r.author),
-    "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "results" => [as_dict(s, x) for x in r.results])
+    "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "results" => [as_dict(s, x) for x in r.results],
+    "groups" => groups_dict(r.results; collection=_ -> documents_collection(), name=collection_display_name),
+    "allotment" => allotment_dict(r.allotment, length(r.results)))
 
 fail(msg, status) = Oxygen.json(Dict("error" => msg); status)
 
@@ -183,7 +248,9 @@ end
 function api_search(req::HTTP.Request)
     s = SERVICE[]
     p = parse_request(req, s)
-    d = as_dict(s, run_search(s, p))
+    r = run_search(s, p)
+    log_event("search", log_search(p, p.profile, r))
+    d = as_dict(s, r)
     d["profile"] = profile_dict(p.profile)
     Oxygen.json(d)
 end
@@ -200,8 +267,9 @@ function api_answer(req::HTTP.Request)
     p = c.steps[n]
     if !isempty(p.results)
         # with the conversation's profile and history; if another question no longer fits, none is proposed (RAGKit, answer_step!)
-        secs = @elapsed ans = answer_step!(s.conversations, c, n, s.generator, fragment_hook)
+        secs = @elapsed ans = answer_step!(s.conversations, c, n, s.generator, fragment_hook; collection=collection_hook)
         log_line(ans, secs, n)
+        log_answer(c, n, ans, secs)
     end
     d = step_json(s.conversations, p; requests=asks_requests(req))
     d["conv"], d["step"], d["max_steps"] = c.id, n, s.conversations.max_steps
@@ -225,20 +293,25 @@ function api_conversation(req::HTTP.Request)
     Oxygen.json(merge(conversation_dict(s.conversations, c; requests=asks_requests(req)), Dict{String,Any}("max_steps" => s.conversations.max_steps)))
 end
 
+"`q`, `repo` and `list_size` of a list of authors or of references; a parameter that no longer exists (`k`) is an error."
 function list_query(req, s)
     d = Dict(query_pairs(req))
+    for key in REMOVED_PARAMS
+        haskey(d, key) && throw(RequestError(t("api.removed_param"; name=key)))
+    end
     q = String(strip(get(d, "q", "")))
     isempty(q) && throw(RequestError(t("api.missing_query")))
     length(q) > MAX_QUERY && throw(RequestError(t("api.query_too_long"; max=MAX_QUERY)))
     repo = String(strip(get(d, "repo", "")))
     (isempty(repo) || repo in s.store.repos) || throw(RequestError(t("api.unknown_repo"; repo)))
-    q, repo, int_param(get(d, "k", "20"), "k", 1:MAX_K)
+    q, repo, int_param(get(d, "list_size", string(LIST_SIZE)), "list_size", 1:MAX_LIST_SIZE)
 end
 
 function api_authors(req::HTTP.Request)
     s = SERVICE[]
-    q, repo, k = list_query(req, s)
-    authors, ms = Base.acquire(() -> search_authors(s.store, q; repo, k), s.slots)
+    q, repo, list_size = list_query(req, s)
+    authors, ms = Base.acquire(() -> search_authors(s.store, q; repo, list_size), s.slots)
+    log_list_search("authors", q, repo, list_size, ms, [string(dget(a, "author.id")) for a in authors], client_of(req))
     Oxygen.json(Dict("query" => q, "repo" => repo, "ms" => round(ms; digits=1), "authors" => [Dict(
         "id" => dget(a, "author.id"), "name" => dget(a, "author.name"), "documents" => dget(a, "author.documents"), "repos" => dget(a, "author.repos"),
         "keywords" => first(dget(a, "author.keywords"), 12), "coauthors" => first(dget(a, "author.coauthors"), 12), "bm25" => round4(dget(a, "author.score"))) for a in authors]))
@@ -246,8 +319,9 @@ end
 
 function api_references(req::HTTP.Request)
     s = SERVICE[]
-    q, repo, k = list_query(req, s)
-    docs, ms = Base.acquire(() -> search_references(s.store, q; repo, k), s.slots)
+    q, repo, list_size = list_query(req, s)
+    docs, ms = Base.acquire(() -> search_references(s.store, q; repo, list_size), s.slots)
+    log_list_search("references", q, repo, list_size, ms, [d.document for d in docs], client_of(req))
     Oxygen.json(Dict("query" => q, "repo" => repo, "ms" => round(ms; digits=1), "documents" => [Dict(
         "document" => d.document, "title" => d.title, "citation" => d.citation, "link" => d.link, "references" => d.total,
         "matching" => d.matching, "bm25" => round4(d.bm25)) for d in docs]))
@@ -273,8 +347,9 @@ function api_health(req::HTTP.Request)
     Oxygen.json(Dict("status" => "up", "since" => string(s.started), "julia" => string(VERSION),
                      "dense" => has_dense(s.store), "units" => s.store.units, "dense_documents" => s.store.documents,
                      "generator" => s.generator === nothing ? nothing :
-                                    Dict("model" => s.generator.model, "fragments" => s.generator.fragments, "concurrent" => s.generator.concurrent,
+                                    Dict("model" => s.generator.model, "concurrent" => s.generator.concurrent,
                                          "queued" => s.generator.queue[], "suggestions" => s.generator.suggestions),
+                     "usage_log" => Dict("active" => has_usage_log(), "since_start" => usage_counts()),
                      "conversations" => Dict("live" => lock(() -> length(s.conversations.live), s.conversations.lock), "max_steps" => s.conversations.max_steps),
                      "project" => project_name(), "limits" => limits_dict(), "versions" => versions(), "versions_key" => versions_key()))
 end

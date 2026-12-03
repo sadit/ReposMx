@@ -260,8 +260,9 @@ function page(s, current::Symbol, title::AbstractString, body::AbstractString; h
         $heading
         $body
         <footer class="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-          $(disclaimer("demo"))$(s.generator === nothing ? "" : disclaimer("generated"))
-          $(disclaimer("not_saved"))
+          $(disclaimer("terms"))$(disclaimer("demo"))$(s.generator === nothing ? "" : disclaimer("generated") *
+              (is_local(s.generator) ? "" : disclaimer("external")))
+          $(has_usage_log() ? disclaimer("logged") : disclaimer("not_saved"))
           $(t("pages.footer.data_before")) <a href="$SITE_URL" target="_blank" rel="noopener" class="$LINK_CLASS">$(t("pages.footer.site_link"))</a>.
         </footer>
       </div>
@@ -296,7 +297,7 @@ function question_box(s, steps::Int; oob::Bool=false, view::Symbol=:home, can_li
         <input id="q" name="q" type="search" required maxlength="$MAX_QUERY" autocomplete="off" placeholder="$(esc(hint))" class="$FIELD_CLASS">
         <button type="submit" :disabled="busy" class="$BUTTON_CLASS">$(steps == 0 ? t("pages.question.ask") : t("pages.question.follow"))</button>
         $(can_list ? """<button type="button" hx-get="$(s.prefix)/list" hx-include="closest form" hx-target="#list" hx-swap="innerHTML" hx-indicator="#waiting" hx-disabled-elt="this"
-                title="$(esc(t("pages.question.list_title"; max=LIST_MAX)))"
+                title="$(esc(t("pages.question.list_title"; max=MAX_DOCUMENT_LIST_SIZE)))"
                 class="$SECONDARY_BUTTON_CLASS">$(t("pages.question.list"))</button>""" : "")
       </div>
       $(steps == 0 ? "" : """<p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -439,6 +440,23 @@ filters_in_words(s, meta, cti, repo) =
            cti === nothing ? "" : " · " * t("pages.filters.cti"; level=esc(lowercase(cti_level_name(first(cti)))), value=esc(prettify(last(cti)))),
            isempty(repo) ? "" : " · " * t("pages.filters.repo"; repo=esc(repo)))
 
+"""
+The fragments of step `n`, one block per collection (as in the other demos; RAG-Ambiental's PLAN.md 2.38, «Octava
+vuelta»): its name, how many and what kind of source it is, and its fragments in their order, with the number they are
+cited by. Here there is one collection, so one block.
+"""
+function result_groups(s, p::Step, n::Int, base::Int)
+    join(("""
+        <section data-group="$(esc(k))" class="mt-3">
+          <h4 class="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-accent">$(esc(collection_display_name(k)))
+            <span class="text-xs font-normal text-muted">$(t("pages.step.group_count"; n=length(items)))</span></h4>
+          <p class="text-xs leading-relaxed text-muted">$(esc(collection_description(k)))</p>
+          <ol class="mt-2 space-y-3">
+          $(join((result_card(s, x, n, base + i, p) for (i, x) in items), "\n"))
+          </ol>
+        </section>""" for (k, items) in by_collection(p.results; collection=_ -> documents_collection())), "\n")
+end
+
 "A step of the conversation: the question, the answer and its foldable sources (open only in the last)."
 function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, base::Int)
     io = IOBuffer()
@@ -454,7 +472,7 @@ function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, bas
         return String(take!(io))
     end
     if s.generator !== nothing
-        read = min(length(p.results), s.generator.fragments)
+        read = length(p.results)                     # the model reads all of them (bounded by the reading_quota)
         if p.answer !== nothing
             print(io, answer_box(s, conv, n, base, p.answer.read > 0 ? p.answer.read : read, p.answer;
                                  suggestions=last_one && n < s.conversations.max_steps ? p.answer.suggestions : String[]))
@@ -474,9 +492,7 @@ function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, bas
           <span class="font-medium text-accent">$(t("pages.step.sources"; n=n))</span>
           <span class="text-xs"> · $(length(p.results)) · $(esc(lowercase(mode_display_name(p.mode))))$where_$(isempty(timings) ? "" : " · " * join(timings, ", "))</span>
         </summary>
-        <ol class="mt-3 space-y-3">
-        $(join((result_card(s, x, n, base + i, p) for (i, x) in enumerate(p.results)), "\n"))
-        </ol>
+        $(result_groups(s, p, n, base))
       </details>
     </section>
     """)
@@ -596,7 +612,7 @@ function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""
 end
 
 """
-Only list (`/list`): up to LIST_MAX documents with the filters of the form, without a written answer or a conversation
+Only list (`/list`): up to MAX_DOCUMENT_LIST_SIZE documents with the filters of the form, without a written answer or a conversation
 (`list_documents` in corpus_store.jl). With htmx it returns the list for `#list`; without htmx, the page with it.
 """
 function page_list(req::HTTP.Request)
@@ -609,6 +625,8 @@ function page_list(req::HTTP.Request)
             list_documents(s.store, p.q; mode=p.mode, repo=p.repo, cti=p.cti, meta=p.meta)
         end
         log_line("list mode=", p.mode, isempty(p.q) ? " no query" : "", " results=", length(rs), " ms=", round(Int, 1000secs))
+        log_event("search", merge!(filters_log(p), Dict{String,Any}("collection" => "documents", "list" => true, "question" => p.q, "list_size" => MAX_DOCUMENT_LIST_SIZE,
+                                                                    "ms" => Dict("list" => round(1000secs; digits=1)), "fragments" => fragments_of(rs))))
         list_html(s, rs, order, filters_in_words(s, p.meta, p.cti, p.repo))
     catch e
         e isa ListError || e isa RequestError || e isa EncoderError || rethrow()
@@ -633,7 +651,7 @@ function list_html(s, rs::Vector{Result}, order::AbstractString, filters::Abstra
         <span class="text-xs text-muted">$(esc(order))$filters</span>
         <button type="button" onclick="this.closest('#list').innerHTML = ''" class="ml-auto text-xs $LINK_CLASS">$(t("pages.list.close"))</button>
       </div>
-      <p class="mt-2 text-xs text-muted">$(t("pages.list.note"; max=LIST_MAX))</p>
+      <p class="mt-2 text-xs text-muted">$(t("pages.list.note"; max=MAX_DOCUMENT_LIST_SIZE))</p>
       <ol class="mt-2 divide-y divide-line">
     """)
     for (i, r) in enumerate(rs)
@@ -751,7 +769,8 @@ function page_authors(req::HTTP.Request)
     io = IOBuffer()
     print(io, list_form(s, "/authors", q, repo, t("pages.authors.example"), t("pages.list_form.search")))
     if !isempty(q)
-        authors, ms = Base.acquire(() -> search_authors(s.store, q; repo, k=20), s.slots)
+        authors, ms = Base.acquire(() -> search_authors(s.store, q; repo, list_size=LIST_SIZE), s.slots)
+        log_list_search("authors", q, repo, 20, ms, [string(dget(a, "author.id")) for a in authors], client_of(req))
         print(io, """<p class="mt-6 text-xs text-muted">$(t("pages.authors.summary"; n=length(authors), ms=round(Int, ms)))</p><ol class="mt-3 space-y-3">""")
         isempty(authors) && print(io, "<li>", notice(t("pages.authors.none")), "</li>")
         for a in authors
@@ -787,7 +806,8 @@ function page_references(req::HTTP.Request)
     io = IOBuffer()
     print(io, list_form(s, "/references", q, repo, t("pages.references.example"), t("pages.list_form.search")))
     if !isempty(q)
-        docs, ms = Base.acquire(() -> search_references(s.store, q; repo, k=20), s.slots)
+        docs, ms = Base.acquire(() -> search_references(s.store, q; repo, list_size=LIST_SIZE), s.slots)
+        log_list_search("references", q, repo, 20, ms, [d.document for d in docs], client_of(req))
         print(io, """<p class="mt-6 text-xs text-muted">$(t("pages.references.summary"; n=length(docs), ms=round(Int, ms)))</p><ol class="mt-3 space-y-3">""")
         isempty(docs) && print(io, "<li>", notice(t("pages.references.none")), "</li>")
         for d in docs
@@ -884,14 +904,19 @@ function answer_stream(stream::HTTP.Stream)
                                         "suggestions" => n < s.conversations.max_steps ? c.steps[n].answer.suggestions : String[])))
         else
             # with the conversation's profile and history; if another question no longer fits, none is proposed (RAGKit, answer_step!)
-            r = answer_step!(s.conversations, c, n, g, fragment_hook;
+            r = answer_step!(s.conversations, c, n, g, fragment_hook; collection=collection_hook,
                              on_chunk=x -> send(sse_event("text", x)),
                              on_state=(e, k) -> send(e === :heartbeat ? ": heartbeat\n\n" : sse_event(get(SSE_STATE_EVENTS, e, String(e)), k)))
             log_line(r, time() - t0, n)
+            log_answer(c, n, r, time() - t0)
             send(sse_event("done", Dict("note" => r.cached ? "" : t("pages.stream.written_in"; s=round(Int, time() - t0)),
                                         "cited" => r.cited, "suggestions" => r.suggestions)))
         end
     catch e
+        d = Dict(query_pairs(stream.message))
+        log_event("no_answer", Dict{String,Any}("conv" => get(d, "conv", ""), "step" => something(tryparse(Int, get(d, "step", "")), 0),
+                  "reason" => e isa ClientGone ? "visitor left" : e isa GeneratorBusy ? "queue was full" :
+                              e isa GeneratorError ? "model failed: " * first(e.msg, 200) : "internal error", "seconds" => round(time() - t0; digits=1)))
         if e isa ClientGone
             log_line("answer cancelled: the visitor left after ", round(Int, time() - t0), " s")
         else

@@ -1,6 +1,15 @@
 # Nombres, como los ve el visitante, de los modos de búsqueda, de las partes de un documento y de los niveles de la
 # clasificación CTI. Las claves de las partes (ficha, inicio, final) y de los niveles (area, campo, disciplina) son
 # valores de los datos: no se traducen, sólo sus nombres.
+# La colección que busca una conversación (rag.toml, [collections]) y qué clase de fuente es, en un renglón: el modelo
+# lee los fragmentos agrupados por colección, con su nombre y esta descripción (prompts/answer_group.txt), y la página
+# la muestra sobre el grupo.
+[collections]
+documents = "Documentos"
+
+[collection_descriptions]
+documents = "Documentos de repositorios institucionales mexicanos (tesis, artículos, libros, reportes): su ficha o una parte de su texto."
+
 [modes]
 dense = "Por significado"
 bm25 = "Por palabras"

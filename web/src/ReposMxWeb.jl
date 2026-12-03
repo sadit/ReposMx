@@ -5,11 +5,11 @@ faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) w
 
 - RAGKit (`~/Projects/RAGKit`): what every RAG demo shares: everything the visitor reads and every instruction sent to
   the model, per language (`ui/<lang>/`), the project file (`rag.toml`: the data's names, the disclaimer, the limits),
-  and the common files of the pages (htmx, Alpine, d3, the themes, the map, the conversation's JS), served at /static/kit.
+  the usage log and the common files of the pages (htmx, Alpine, d3, the themes, the map, the conversation's JS), served at /static/kit.
 - `project.jl`: what is particular to ReposMx in `rag.toml`: its settings and the mapping of its data to the code's names.
 - `corpus_store.jl`: opens the index and searches documents, authors and references; it knows nothing of HTTP.
 - the generator (the answer written with the fragments found) is RAGKit's; here only `fragment_hook`.
-- the profiles of whoever asks (k, the wording of the model's instructions) are RAGKit's, read from `rag.toml`
+- the profiles of whoever asks (reading, the wording of the model's instructions) are RAGKit's, read from `rag.toml`
   `[profiles]` (`setup_profiles!`); each conversation keeps a copy. One profile, `general`, so the page shows no selector.
 - the conversations and what each step records (times, cost, versions, the model's request) are RAGKit's;
   `conversation.jl` has this demo's `Step`. No saved sessions here.
@@ -53,6 +53,12 @@ section, text). The kit cuts `text` to the generator's `max_chars`.
 """
 fragment_hook(r, id) = (id=id, title=r.title, citation=r.citation, section=section_name(r.section), text=r.text)
 
+"""
+The collection of each result for RAGKit's generator, which gives the model the fragments grouped by collection: here
+there is one, `documents`, with its name and what kind of source it is (ui/<lang>/collections.toml). One rule for all.
+"""
+collection_hook(r) = (c = documents_collection(); (key=c, name=collection_display_name(c), description=collection_description(c)))
+
 include("api.jl")
 include("pages.jl")
 
@@ -82,16 +88,18 @@ end
 """
     main()
 
-The project's particulars (settings, profiles, the data's names, limits) are in `web/rag.toml` (another file: `REPOSMX_CONFIG`); the
-environment variables below that set a limit override the file.
+The project's particulars (settings, profiles, the data's names, limits, the `reading_quota` of each user level: how many
+fragments the model reads per question) are in `web/rag.toml` (another file: `REPOSMX_CONFIG`); the environment variables
+below that set a limit override the file.
 
 Configuration by environment variables: `REPOSMX_LANG` (the language of the UI, `web/ui/<lang>/`; `es`),
 `REPOSMX_PORT` (8790), `REPOSMX_PREFIX` (`/reposmx`; empty to serve at the root), `REPOSMX_ROOT` (the root of the
 repository), `REPOSMX_DATA` (`data/repos`), `REPOSMX_INDEX` (`data/index`), `REPOSMX_CONCURRENT` (simultaneous
 searches, 16), `OLLAMA_URL` (`http://127.0.0.1:11434`), `OLLAMA_MODEL` (`qwen3-embedding:0.6b-fp16`),
-`REPOSMX_FRAGMENTS` (how many the generator reads, 6), `REPOSMX_STEPS` (questions per conversation, 6),
-`REPOSMX_QUEUE` (answers being written or waiting, 8), `REPOSMX_SUGGESTIONS` (follow-up questions, 3) and
-`REPOSMX_SHOW_TEXT` (`1` to show the text of the parts of the full text; by default only that of the record is shown).
+`REPOSMX_STEPS` (questions per conversation, 6),
+`REPOSMX_QUEUE` (answers being written or waiting, 8), `REPOSMX_SUGGESTIONS` (follow-up questions, 3),
+`REPOSMX_USAGE_LOG` (the usage log folder, `data/web/usage_log`; `0` to not keep it; a second test instance must use
+another folder or `0`) and `REPOSMX_SHOW_TEXT` (`1` to show the text of the parts of the full text; by default only that of the record is shown).
 
 The generator: `REPOSMX_GENERATOR_API` (the base of an OpenAI-compatible API), `REPOSMX_GENERATOR` (the model; `0`
 or empty to serve only the search), `REPOSMX_GENERATOR_KEY`, `REPOSMX_GENERATOR_NAME` (what it is called on the page),
@@ -107,6 +115,7 @@ function main()
     check_strings(@__DIR__)
     load_project!()                              # again: the environment may have changed since the module loaded
     check_data_names(@__DIR__; required=required_data_keys(), patterns=DATA_PATTERNS)
+    check_collection_strings()                   # its collection has its name and its description (what the model reads of the group)
     lim = limits()
     root = get(ENV, "REPOSMX_ROOT", dirname(dirname(@__DIR__)))
     port = parse(Int, get(ENV, "REPOSMX_PORT", "8790"))
@@ -118,7 +127,8 @@ function main()
             lim.users_enabled ? "on" : "off (the limits of [users] are not enforced yet)")
 
     setup_profiles!()
-    println("profiles: ", join((profile_name(p.key) for p in profiles()), ", "))
+    println("profiles: ", join(("$(profile_name(p.key)) ($(join(p.collections, "+")), reading $(p.reading))" for p in profiles()), ", "),
+            "; the guest's reading_quota: ", reading_quota())
     steps = lim.max_steps
     conversations = Conversations{Step}(nothing; max_steps=steps, step_dict)
 
@@ -134,6 +144,11 @@ function main()
     # what every step names as the versions it ran with (RAGKit): the kit, this app, the engine, the models, the prompts
     record_versions!(; app_dir=dirname(@__DIR__), encoder, generator)
     println("versions: ", versions_key(), " (app ", get(versions()["app"], "commit", versions()["app"]), get(versions()["app"], "dirty", false) ? ", with changes" : "", ")")
+
+    open_usage_log(get(ENV, "REPOSMX_USAGE_LOG", joinpath(root, data_name("folders.data"), "web", "usage_log")))
+    log_event("start", Dict{String,Any}("versions_key" => versions_key(), "versions" => versions()))
+    usage_log().active = false                                  # the warm-up requests are not recorded
+    println("usage log: ", has_usage_log() ? usage_log().folder : "off")
 
     SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(lim.concurrent_searches),
                         get(ENV, "REPOSMX_SHOW_TEXT", "0") == "1", now())
@@ -153,15 +168,17 @@ function main()
             end
             sleep(0.1)
         end
-        secs = @elapsed begin
+        secs = @elapsed try
             get_status("/"); get_status("/api/collections"); get_status("/alternative"); get_status("/map"); get_status("/api/metadisciplines")
-            get_status("/authors?q=$warmup_author"); get_status("/api/authors?q=$warmup_author&k=3")
-            get_status("/references?q=$warmup_references"); get_status("/api/references?q=$warmup_references&k=3")
+            get_status("/authors?q=$warmup_author"); get_status("/api/authors?q=$warmup_author&list_size=3")
+            get_status("/references?q=$warmup_references"); get_status("/api/references?q=$warmup_references&list_size=3")
             for m in modes(store)
-                get_status("/api/search?q=$warmup&k=3&mode=$m")
-                get_status("/search?q=$warmup&k=3&mode=$m"; h=["HX-Request" => "true"])
+                get_status("/api/search?q=$warmup&reading=3&mode=$m")
+                get_status("/search?q=$warmup&reading=3&mode=$m"; h=["HX-Request" => "true"])
             end
             lock(() -> empty!(conversations.live), conversations.lock)       # the warm-up's do not count
+        finally
+            usage_log().active = true
         end
         println("routes warmed in ", round(secs; digits=1), " s\nready: ", base, "/")
         flush(stdout)

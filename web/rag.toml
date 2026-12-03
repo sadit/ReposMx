@@ -20,15 +20,18 @@ public_section = "ficha"
 # collection. The authors and the references are searched on their own pages, not in a conversation.
 order = ["documents"]
 
-# The profiles of whoever asks (RAGKit, profiles.jl; RAG-Ambiental's PLAN.md 2.38). Their name and description are in
-# ui/<lang>/strings/profiles.toml and the text of their instructions in ui/<lang>/prompts/profile/. A setting left out
-# takes the kit's default: all the collections, k = 10, retrieval = "combined" (with one collection, the same as
-# "per_collection"), per_document = 2, weights all 1.
+# The profiles of whoever asks (RAGKit, profiles.jl; RAG-Ambiental's PLAN.md 2.38, «Octava vuelta»). Their name and
+# description are in ui/<lang>/strings/profiles.toml and the text of their instructions in ui/<lang>/prompts/profile/.
+# `reading`: how many fragments it wants to read in total (what a question reads is the least of this, the user level's
+# `reading_quota` and a `reading` asked in the API); `retrieval = "per_collection"` (with one collection, the same as
+# "combined"). A setting left out takes the kit's default: all the collections, per_document = 2, weights all 1.
 [profiles]
 order = ["general"]
 default = "general"
 
 [profiles.general]
+reading = 6
+retrieval = "per_collection"
 
 [cti]
 # The levels of the declared classification, as the API's `cti=<level>:<value>` and the followers name them, from the
@@ -142,8 +145,9 @@ document = "documento"
 metadisciplines = "metadisciplinas"
 
 # ---------------------------------------------------------------------------------------------------------------
-# Limits. What is enforced today is [limits.session] and [limits.service]; [users] is PLAN.md 2.38's design of
-# RAG-Ambiental for all the demos, read and checked now and enforced when the accounts are in. The accounts database
+# Limits. What is enforced today is [limits.session], [limits.service] and the `reading_quota` of each user level; the
+# rest of [users] is PLAN.md 2.38's design of RAG-Ambiental for all the demos, read and checked now and enforced when
+# the accounts are in. The accounts database
 # may then change them at run time (and per user, in its account); this file gives the starting values.
 
 [limits.session]
@@ -153,7 +157,6 @@ max_steps = 6                            # questions per conversation, for every
 concurrent_searches = 16                 # REPOSMX_CONCURRENT
 answer_queue = 8                         # answers being written or waiting (REPOSMX_QUEUE)
 writers = 1                              # answers at once (REPOSMX_WRITERS)
-fragments = 6                            # fragments the generator reads (REPOSMX_FRAGMENTS)
 suggestions = 3                          # follow-up questions asked with each answer; 0 for none (REPOSMX_SUGGESTIONS)
 
 [users]
@@ -164,12 +167,14 @@ enabled = false                          # true once the accounts are in
 questions_per_session = 4
 saves_sessions = false
 ttl_days = 7                             # a guest that does not come back expires
+reading_quota = 6                        # the most fragments the model reads per question (while there are no users, everyone's)
 
 [users.registered]
 # By invitation link for now (later, Google OAuth2 or similar).
 questions_per_session = 10               # it can be raised, also per user in its account
 saves_sessions = true
 session_ttl_days = 7
+reading_quota = 6                        # the same as a guest's for now
 
 [users.guests]
 # All the guests together, per day: enough for the demo to circulate among colleagues.
@@ -183,11 +188,15 @@ ttl_days = 7
 
 # ---------------------------------------------------------------------------------------------------------------
 # The disclaimer at the foot of every page, per UI language (the one REPOSMX_LANG picks): what this demo is and is
-# not, and what it keeps. It is the project's, not the code's, so each RAG writes its own. The page shows `demo`;
-# `generated` if there is a generator; and `not_saved`. A phrase that continues a sentence carries its leading space.
-# `{name}` is filled by the code, as in the UI strings.
+# not, and what it keeps: the prototype's terms and conditions of use. It is the project's, not the code's, so each RAG
+# writes its own. The page shows `terms`, which leads the rest; `demo`; `generated` if there is a generator, and
+# `external` if that generator is an outside API; and `logged` or `not_saved` depending on the usage log. A phrase that
+# continues a sentence carries its leading space. `{name}` is filled by the code, as in the UI strings.
 
 [disclaimer.es]
+terms = "Términos y condiciones de uso de este prototipo. "
 demo = "Demo de investigación sobre los repositorios institucionales mexicanos que publican por OAI-PMH. Cada resultado lleva a su registro en el repositorio de origen; este sitio no comparte los documentos."
 generated = " La respuesta redactada es texto generado por un modelo y puede estar equivocada."
+external = " Para redactarla, la pregunta y los fragmentos encontrados se envían a un servicio externo."
+logged = "Las preguntas y las respuestas se registran, sin datos de quien pregunta, para evaluar y mejorar el sistema: no escribas datos personales. La conversación en pantalla se pierde al cerrar la página o al reiniciarse el servicio."
 not_saved = "Las conversaciones no se guardan: se pierden al cerrar la página o al reiniciarse el servicio."

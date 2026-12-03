@@ -34,6 +34,28 @@ display_name(table::AbstractString, key::AbstractString) = String(get(get(collec
 
 "The display name of a part of a document (the record, the start or the end of the full text); the key itself if the language file does not name it."
 section_name(key::AbstractString) = display_name("sections", key)
+
+"The one collection a conversation searches (rag.toml `[collections] order`): the parts of the documents."
+documents_collection() = only(collection_keys())
+"The display name of a collection (`[collections]` of ui/<lang>/collections.toml)."
+collection_display_name(key::AbstractString) = display_name("collections", key)
+"""
+What kind of source a collection is, in one line (`[collection_descriptions]` of ui/<lang>/collections.toml): the model
+reads each group of fragments with it (here there is one group) and the page shows it over the group.
+"""
+function collection_description(key::AbstractString)
+    d = get(collections_toml(), "collection_descriptions", Dict{String,Any}())
+    haskey(d, key) || error("ui/$(ui_lang())/collections.toml lacks collection_descriptions.$key")
+    String(d[key])
+end
+"Fails at startup if a collection lacks its name or its description in the UI language."
+function check_collection_strings()
+    t = collections_toml()
+    missing_ = [x for c in collection_keys() for (table, x) in (("collections", "collections.$c"), ("collection_descriptions", "collection_descriptions.$c"))
+                if !haskey(get(t, table, Dict{String,Any}()), c)]
+    isempty(missing_) || error("ui/$(ui_lang())/collections.toml lacks: " * join(missing_, ", "))
+    nothing
+end
 "The display name of a search mode (`:dense`, `:bm25`)."
 mode_display_name(mode::Union{Symbol,AbstractString}) = display_name("modes", string(mode))
 "The display name of a CTI level (`area`, `campo`, `disciplina`)."
@@ -185,6 +207,7 @@ struct SearchResponse
     meta::String                   # key of the meta-discipline; "" = no filter
     author::Union{Nothing,Author}
     results::Vector{Result}
+    allotment::Allotment           # how the reading was split (RAGKit): one collection here, so all of it to `documents`
     ms::Dict{String,Float64}
 end
 
@@ -219,7 +242,7 @@ end
 
 
 """
-    search(store, query; mode, repo, cti, meta, author, k, per_document, retrieval) -> SearchResponse
+    search(store, query; mode, repo, cti, meta, author, reading, reading_quota, per_document, retrieval) -> SearchResponse
 
 - `:dense`: the query vector against the parts of each document (record, start and end), at most
   `per_document` of the same document. With `author`, the comparison is exact against the parts of their
@@ -228,13 +251,16 @@ end
 
 `repo` limits to one repository ("" = all); with `author` it is not used.
 
-`retrieval` (the profile's, RAGKit): `"combined"` or `"per_collection"`. There is one collection here (`documents`, the
-parts of every document; rag.toml `[collections]`), so both are the first `k` of it: the same search.
+`reading` is how many fragments come out (for a conversation, RAGKit's `effective_reading`: the least of the profile's,
+the user level's `reading_quota` and the one asked). `retrieval` (the profile's, RAGKit): `"per_collection"` or
+`"combined"`. There is one collection here (`documents`, the parts of every document; rag.toml `[collections]`), so its
+share (RAGKit's `allot`) is the whole reading either way: the same search.
 """
 function search(s::CorpusStore, query::AbstractString; mode::Symbol=:dense, repo::AbstractString="",
                 cti::Union{Nothing,Pair{String,String}}=nothing, meta::AbstractString="", author::Union{Nothing,Author}=nothing,
-                k::Int=10, per_document::Int=2, retrieval::AbstractString="combined")
-    retrieval in RETRIEVALS || throw(ArgumentError("unknown retrieval: $retrieval"))
+                reading::Int=10, reading_quota::Int=reading, per_document::Int=2, retrieval::AbstractString="per_collection")
+    a = allot(reading, retrieval, collection_keys(); reading_quota)            # RAGKit: one collection, its share is all of it
+    k = a.collection_share
     author === nothing || ((cti, meta) = (nothing, ""))     # inside an author's output it is not filtered by classification
     mode in modes(s) || throw(ArgumentError(t("core.mode_unavailable"; mode=mode)))
     ms = Dict{String,Float64}()
@@ -268,19 +294,19 @@ function search(s::CorpusStore, query::AbstractString; mode::Symbol=:dense, repo
             push!(results, make_result(m, d, d, -h.distance, nothing, -h.distance, setting("documents.public_section"), ReposMx.Units.record_text(m)))
         end
     end
-    SearchResponse(String(query), mode, String(repo), cti, String(meta), author, results, ms)
+    SearchResponse(String(query), mode, String(repo), cti, String(meta), author, results, a, ms)
 end
 
-const LIST_MAX = 100
+const MAX_DOCUMENT_LIST_SIZE = 100      # the most documents a list (`/list`) shows: its `list_size`
 
 struct ListError <: Exception
     msg::String
 end
 
 """
-    list_documents(store, query; mode, repo, cti, meta, k) -> (results, order)
+    list_documents(store, query; mode, repo, cti, meta, list_size) -> (results, order)
 
-Only list, without a written answer: up to `k` documents (one per document) with the filters.
+Only list, without a written answer: up to `list_size` documents (one per document) with the filters.
 - With a query: those of the search (`mode`), like `search`.
 - Without a query and with a meta-discipline: the closest to its center (the most representative), with the other
   filters.
@@ -289,19 +315,19 @@ Only list, without a written answer: up to `k` documents (one per document) with
 - Without a query nor one of those two: `ListError`, because a repository alone gives no meaningful order.
 """
 function list_documents(s::CorpusStore, query::AbstractString; mode::Symbol=:dense, repo::AbstractString="",
-                        cti::Union{Nothing,Pair{String,String}}=nothing, meta::AbstractString="", k::Int=LIST_MAX)
-    k = clamp(k, 1, LIST_MAX)
+                        cti::Union{Nothing,Pair{String,String}}=nothing, meta::AbstractString="", list_size::Int=MAX_DOCUMENT_LIST_SIZE)
+    list_size = clamp(list_size, 1, MAX_DOCUMENT_LIST_SIZE)
     if !isempty(query)
-        r = search(s, query; mode, repo, cti, meta, k, per_document=1)
+        r = search(s, query; mode, repo, cti, meta, reading=list_size, per_document=1)          # the list's size (no model reads it)
         return r.results, t("core.list.by_similarity"; query=query, how=t(mode == :dense ? "core.list.how_dense" : "core.list.how_bm25"))
     end
     part = isempty(repo) ? nothing : String(repo)
     if !isempty(meta) && has_dense(s) && haskey(s.centers, meta)
-        hits = dense_search(s, s.centers[meta], k, part, cti, meta, 1)
+        hits = dense_search(s, s.centers[meta], list_size, part, cti, meta, 1)
         return dense_results(s, hits), t("core.list.nearest_center")
     elseif cti !== nothing
         name = prettify(last(cti))
-        r = search(s, name; mode=has_dense(s) ? :dense : :bm25, repo, cti, meta, k, per_document=1)
+        r = search(s, name; mode=has_dense(s) ? :dense : :bm25, repo, cti, meta, reading=list_size, per_document=1)
         return r.results, t("core.list.nearest_discipline"; name=name)
     end
     throw(ListError(t("core.list.need_filter")))
@@ -343,8 +369,8 @@ end
 # Authors and references: lists, without a written answer.
 
 "Author profiles by name (BM25 over `authors_name`)."
-function search_authors(s::CorpusStore, query::AbstractString; repo::AbstractString="", k::Int=20)
-    secs = @elapsed r = Search.search_authors(s.engine, query; top=k, repo=isempty(repo) ? nothing : String(repo))
+function search_authors(s::CorpusStore, query::AbstractString; repo::AbstractString="", list_size::Int=20)
+    secs = @elapsed r = Search.search_authors(s.engine, query; top=list_size, repo=isempty(repo) ? nothing : String(repo))
     r["authors"], 1000secs
 end
 
@@ -361,9 +387,9 @@ end
 words_of(x) = Set(w for w in split(lowercase(Unicode.normalize(String(x); stripmark=true)), r"[^\p{L}\p{N}]+") if length(w) > 2)
 
 "Documents whose bibliography matches the query (BM25 over `docs_refs`), with the references that match best."
-function search_references(s::CorpusStore, query::AbstractString; repo::AbstractString="", k::Int=20, per_document::Int=3)
+function search_references(s::CorpusStore, query::AbstractString; repo::AbstractString="", list_size::Int=20, per_document::Int=3)
     secs = @elapsed begin
-        hits = Search._ftsearch(s.engine.refs, query, k; partition=isempty(repo) ? nothing : String(repo),
+        hits = Search._ftsearch(s.engine.refs, query, list_size; partition=isempty(repo) ? nothing : String(repo),
                                 policy=EngineIndex.QUERY_POLICY, filter=nothing)
         keys = [something(h.doc_id, "") for h in hits]
         metas = Dict(something(it.doc_id, "") => it.meta for it in SSE.fetch_items(s.engine.docs, keys))

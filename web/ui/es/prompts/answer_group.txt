@@ -1,0 +1,4 @@
+<coleccion nombre="{name}">
+{description}
+{fragments}
+</coleccion>

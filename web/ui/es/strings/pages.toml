@@ -103,6 +103,7 @@ no_results = "No hubo resultados para esa pregunta."
 no_answer = "Esta pregunta quedó sin respuesta redactada."
 sources = "Fuentes de la pregunta {n}"
 in_author_output = "en la producción de {name}"
+group_count = "{n} fragmentos"
 
 [timing]
 encode = "codificar {ms} ms"
