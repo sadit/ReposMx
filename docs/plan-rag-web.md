@@ -16,6 +16,20 @@ empezó (sección 6).
 > son llamadas de Julia (README). Las carpetas `sitio/` y `metadisciplinas/` se llaman
 > `site/` y `metadisciplines/`. Lo que sigue en este documento usa los nombres de antes.
 
+> **2026-12-03: `server.toml` y un `rag.toml` por sistema (RAGKit; PLAN.md 2.39 de RAG-Ambiental).** El demo ya no lee
+> variables de entorno: `web/server.toml` (en git, sin secretos) dice el puerto (8790), los hilos, las búsquedas
+> simultáneas, la URL de Ollama, los generadores (`remote`, la API; `local`, Qwen3-4B en Ollama; respuestas a la vez y
+> cola son del generador) y el sistema que sirve (`reposmx` en `/reposmx`, con sus carpetas `repos`, `index`,
+> `metadisciplines`, el registro de uso y la opción `show_text`); la llave del generador va en el archivo de secretos
+> que nombra (`data/web/secrets.toml`, modo 600), que `web/make_secrets.jl` escribe una vez desde el viejo
+> `data/web/generator.env` (y dice qué variables viejas siguen puestas). `web/rag.toml` es el sistema: su idioma
+> (`[project] lang`), sus límites (sin `concurrent_searches`, `answer_queue` ni `writers`) y ya sin `[data.folders]`. Se
+> arranca con `web/serve.sh [server.toml]` (`RAGKit.serve`); `web/generator.sh` consulta la API del generador. El estado
+> del demo vive en su `App` (nada en el módulo): el mismo proceso puede servirlo junto a otros sistemas. Las
+> `REPOSMX_*` del demo que se mencionan abajo (`REPOSMX_LANG`, `REPOSMX_CONFIG`, `REPOSMX_MOSTRAR_TEXTO`…) ya no
+> existen; las del núcleo (`REPOSMX_DATA_DIR`, `REPOSMX_INDEX_DIR`, `REPOSMX_CATALOGS_DIR`, `REPOSMX_REPOS_FILE`,
+> `REPOSMX_AUTHOR_OVERRIDES`; README) siguen: son de la biblioteca, no del demo.
+
 ## Objetivo
 
 Un demo web de ReposMx con la misma funcionalidad que el demo del RAG ambiental

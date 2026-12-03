@@ -20,14 +20,13 @@ const SSE = SimilaritySearchEngine
 
 const MODES = (:dense, :bm25)
 
-# ui/<lang>/collections.toml, read once per language: [modes], [sections] and [cti_levels] tables of key => name.
-# The section keys (the record's, the start and the end of the full text) are data values of the dense project; only their names are language.
-const COLLECTION_NAMES = Dict{Tuple{String,String},Dict{String,Any}}()
-const COLLECTIONS_LOCK = ReentrantLock()
-
+# ui/<lang>/collections.toml, read once per language folder (kept in the app's settings): [modes], [sections] and
+# [cti_levels] tables of key => name. The section keys (the record's, the start and the end of the full text) are data
+# values of the dense project; only their names are language.
 function collections_toml()
     file = ui_dir("collections.toml")
-    lock(() -> get!(() -> TOML.parsefile(file), COLLECTION_NAMES, (dirname(ui_dir()), ui_lang())), COLLECTIONS_LOCK)
+    st = settings()
+    lock(() -> get!(() -> TOML.parsefile(file), st.names, file), st.lock)
 end
 
 display_name(table::AbstractString, key::AbstractString) = String(get(get(collections_toml(), table, Dict{String,Any}()), String(key), key))

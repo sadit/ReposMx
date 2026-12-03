@@ -3,8 +3,9 @@ Search demo of ReposMx (docs/plan-rag-web.md, phase 2): a single Julia process w
 queries encoded by Ollama, the answer written by a model (the Qwen API of the RAG Ambiental) and Oxygen for the two
 faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) with another corpus:
 
-- RAGKit (`~/Projects/RAGKit`): what every RAG demo shares: everything the visitor reads and every instruction sent to
-  the model, per language (`ui/<lang>/`), the project file (`rag.toml`: the data's names, the disclaimer, the limits),
+- RAGKit (`~/Projects/RAGKit`): what every RAG demo shares: the server (`server.toml`: port, encoder, generators, the
+  systems it serves; the keys in a secrets file), everything the visitor reads and every instruction sent to
+  the model, per language (`ui/<lang>/`), the project file (`rag.toml`: one RAG system, the data's names, the disclaimer, the limits),
   the usage log and the common files of the pages (htmx, Alpine, d3, the themes, the map, the conversation's JS), served at /static/kit.
 - `project.jl`: what is particular to ReposMx in `rag.toml`: its settings and the mapping of its data to the code's names.
 - `corpus_store.jl`: opens the index and searches documents, authors and references; it knows nothing of HTTP.
@@ -16,8 +17,11 @@ faces. It is AmbientalWeb (~/Projects/Legistlan/RAG-Medio-Ambiente/system/web) w
 - `api.jl`: JSON face (`/api/...`).
 - `pages.jl`: HTML face (htmx, Alpine.js, Tailwind).
 
-Started with `web/serve.sh`. It listens only on 127.0.0.1; the gateway (portero) publishes it outward. It never serves
-the files of our copy: it cites the sources with their metadata and the link to their record.
+Its state is all in its RAGKit `App` (the settings of its rag.toml and the running `Service`), none in the module: one
+process can serve it next to other systems (RAG-Legistlan, for instance). Started with `web/serve.sh [server.toml]`
+(`RAGKit.serve`, which runs `RAGKIT_APP`'s `start`, `routes` and `warm_up`). It listens only on 127.0.0.1; the gateway
+(portero) publishes it outward. It never serves the files of our copy: it cites the sources with their metadata and
+the link to their record.
 """
 module ReposMxWeb
 
@@ -34,18 +38,13 @@ struct Service
     store::CorpusStore
     generator::Union{Nothing,Generator}  # `nothing`: search only
     conversations::Conversations{Step}
-    prefix::String                       # "" or "/reposmx": under which path the demo lives
-    slots::Base.Semaphore                # simultaneous searches
+    prefix::String                       # "" or "/reposmx": under which path the demo lives (its mount)
+    slots::Base.Semaphore                # simultaneous searches: the process's (server.toml), shared with its other systems
     show_text::Bool                      # show the text of the parts of the full text (no: the user's decision)
     started::DateTime
 end
-const SERVICE = Ref{Service}()
-
-function __init__()
-    RAGKit.setup!("REPOSMX"; ui_root=joinpath(dirname(@__DIR__), "ui"), config=joinpath(dirname(@__DIR__), "rag.toml"))
-    on_project_load(load_settings!)
-    load_project!()                  # the settings and data names are needed by anything that opens the store
-end
+"The running service of the current system (RAGKit's App)."
+service() = app_service()::Service
 
 """
 What the model reads of each result, for RAGKit's generator: the fields of the prompt `answer_fragment` (id, title, citation,
@@ -65,64 +64,57 @@ include("pages.jl")
 "Reads the factory profiles (RAGKit, rag.toml `[profiles]`). After `load_ui!` and `load_project!`."
 setup_profiles!() = load_profiles!(; collections=collection_keys())
 
-function routes()
-    Oxygen.get(guarded(api_search), "/api/search")
-    Oxygen.get(guarded(api_answer), "/api/answer")
-    Oxygen.get(guarded(api_conversation), "/api/conversation")
-    Oxygen.get(guarded(api_authors), "/api/authors")
-    Oxygen.get(guarded(api_references), "/api/references")
-    Oxygen.get(guarded(api_collections), "/api/collections")
-    Oxygen.get(guarded(api_metadisciplines), "/api/metadisciplines")
-    Oxygen.get(guarded(page_map, fail_html), "/map")
-    Oxygen.get(guarded(api_health), "/api/health")
-    Oxygen.get(guarded(page_home, fail_html), "/")
-    Oxygen.get(guarded(page_alternative, fail_html), "/alternative")
-    Oxygen.get(guarded(page_list, fail_html), "/list")
-    Oxygen.get(guarded(page_search, fail_html), "/search")
-    Oxygen.get(guarded(page_authors, fail_html), "/authors")
-    Oxygen.get(guarded(page_references, fail_html), "/references")
-    Oxygen.stream(answer_stream, "/answer-stream")
-    static_routes()                              # RAGKit: ui/common at /static and the kit's at /static/kit
+"The routes of a system served by this app, under its mount (RAGKit's `route!`)."
+function routes(app)
+    route!(app, "GET", "/api/search", guarded(api_search))
+    route!(app, "GET", "/api/answer", guarded(api_answer))
+    route!(app, "GET", "/api/conversation", guarded(api_conversation))
+    route!(app, "GET", "/api/authors", guarded(api_authors))
+    route!(app, "GET", "/api/references", guarded(api_references))
+    route!(app, "GET", "/api/collections", guarded(api_collections))
+    route!(app, "GET", "/api/metadisciplines", guarded(api_metadisciplines))
+    route!(app, "GET", "/map", guarded(page_map, fail_html))
+    route!(app, "GET", "/api/health", guarded(api_health))
+    route!(app, "GET", "/", guarded(page_home, fail_html))
+    route!(app, "GET", "/alternative", guarded(page_alternative, fail_html))
+    route!(app, "GET", "/list", guarded(page_list, fail_html))
+    route!(app, "GET", "/search", guarded(page_search, fail_html))
+    route!(app, "GET", "/authors", guarded(page_authors, fail_html))
+    route!(app, "GET", "/references", guarded(page_references, fail_html))
+    route!(app, "STREAM", "/answer-stream", answer_stream)
+    static_routes(app)                           # RAGKit: ui/common at <mount>/static and the kit's at <mount>/static/kit
 end
 
 """
-    main()
+    start(app)
 
-The project's particulars (settings, profiles, the data's names, limits, the `reading_quota` of each user level: how many
-fragments the model reads per question) are in `web/rag.toml` (another file: `REPOSMX_CONFIG`); the environment variables
-below that set a limit override the file.
+Opens a system of this app (RAGKit runs it, inside `with_app(app)`, once it read the rag.toml, loaded its UI language,
+checked its strings and opened its usage log) and leaves its `Service` in the App.
 
-Configuration by environment variables: `REPOSMX_LANG` (the language of the UI, `web/ui/<lang>/`; `es`),
-`REPOSMX_PORT` (8790), `REPOSMX_PREFIX` (`/reposmx`; empty to serve at the root), `REPOSMX_ROOT` (the root of the
-repository), `REPOSMX_DATA` (`data/repos`), `REPOSMX_INDEX` (`data/index`), `REPOSMX_CONCURRENT` (simultaneous
-searches, 16), `OLLAMA_URL` (`http://127.0.0.1:11434`), `OLLAMA_MODEL` (`qwen3-embedding:0.6b-fp16`),
-`REPOSMX_STEPS` (questions per conversation, 6),
-`REPOSMX_QUEUE` (answers being written or waiting, 8), `REPOSMX_SUGGESTIONS` (follow-up questions, 3),
-`REPOSMX_USAGE_LOG` (the usage log folder, `data/web/usage_log`; `0` to not keep it; a second test instance must use
-another folder or `0`) and `REPOSMX_SHOW_TEXT` (`1` to show the text of the parts of the full text; by default only that of the record is shown).
+What is the system's is in its `rag.toml` (settings, profiles, the data's names, the language, limits, the
+`reading_quota` of each user level: how many fragments the model reads per question; and, optionally, `[generator] use`:
+another generator of the server's). What is the process's is in `server.toml` (RAGKit's server.jl): the port, the
+simultaneous searches, Ollama's URL for the query vectors, the generators (API, model, answers at once, queue) and,
+in this system's `[[systems]]` entry, its mount and folders:
 
-The generator: `REPOSMX_GENERATOR_API` (the base of an OpenAI-compatible API), `REPOSMX_GENERATOR` (the model; `0`
-or empty to serve only the search), `REPOSMX_GENERATOR_KEY`, `REPOSMX_GENERATOR_NAME` (what it is called on the page),
-`REPOSMX_GENERATOR_EXTRA` (a JSON object with extra fields; by default `{"enable_thinking": false}`) and
-`REPOSMX_WRITERS` (answers at once, 1). `serve.sh` takes them from `data/web/generator.env`, outside git.
-(The launcher passes the threads: `REPOSMX_THREADS`, 16.)
+- `usage_log`: the usage log folder (`data/web/usage_log`; `""` to not keep it; a second test instance must use another
+  folder or `""`);
+- `repos`: the corpus (`data/repos`); `index`: the index (`data/index`); `metadisciplines`: the metadisciplines
+  (`metadisciplines/`; a folder without them serves without the map);
+- `show_text` (option, `false`): `true` to show the text of the parts of the full text; by default only that of the
+  record is shown.
+
+No saved sessions here (docs/plan-rag-web.md, phase 5). The generator's key is in the secrets file server.toml names
+(outside git, mode 600).
 
 The vectors are not checked at startup (the user's decision, 2026-11-26): the encoder is compared once with Colab
 before encoding (colab/codifica_cli.sh) and the quality is measured in the evaluation (phase 3).
 """
-function main()
-    load_ui!()                                   # before anything that uses strings
-    check_strings(@__DIR__)
-    load_project!()                              # again: the environment may have changed since the module loaded
+function start(app)
     check_data_names(@__DIR__; required=required_data_keys(), patterns=DATA_PATTERNS)
     check_collection_strings()                   # its collection has its name and its description (what the model reads of the group)
     lim = limits()
-    root = get(ENV, "REPOSMX_ROOT", dirname(dirname(@__DIR__)))
-    port = parse(Int, get(ENV, "REPOSMX_PORT", "8790"))
-    prefix = String(rstrip(get(ENV, "REPOSMX_PREFIX", "/reposmx"), '/'))
-    (isempty(prefix) || startswith(prefix, "/")) || error("REPOSMX_PREFIX must start with /")
-    load_static!(prefix)                         # RAGKit: the fingerprints of ui/common and of the kit's files
-    println("ReposMxWeb on Julia ", VERSION, " with ", Threads.nthreads(), " threads, language ", ui_lang())
+    load_static!()                               # RAGKit: the fingerprints of ui/common and of the kit's files, at its mount
     println("project: ", project_name(), " (", project_file(), "); users ",
             lim.users_enabled ? "on" : "off (the limits of [users] are not enforced yet)")
 
@@ -132,60 +124,53 @@ function main()
     steps = lim.max_steps
     conversations = Conversations{Step}(nothing; max_steps=steps, step_dict)
 
-    # The generator (RAGKit): with REPOSMX_GENERATOR_API, an OpenAI-compatible service; without it, Ollama on this machine.
-    generator = generator_from_env(; max_steps=steps)
+    # The generator (RAGKit): the server's default, or the one rag.toml picks; `nothing` serves only the search.
+    generator = app_generator(; max_steps=steps)
 
     println("opening the corpus:")
-    encoder = Encoder()                          # RAGKit: rag.toml [encoder], OLLAMA_URL and OLLAMA_MODEL
-    secs = @elapsed store = open_store(; data_dir=get(ENV, "REPOSMX_DATA", joinpath(root, data_name("folders.data"), data_name("folders.repos"))),
-                                       index_dir=get(ENV, "REPOSMX_INDEX", joinpath(root, data_name("folders.data"), data_name("folders.index"))), encoder,
-                                       metadisciplines_dir=joinpath(root, data_name("folders.metadisciplines")))
+    encoder = Encoder()                          # RAGKit: rag.toml [encoder] at server.toml's [encoder] url
+    secs = @elapsed store = open_store(; data_dir=system_path("repos"), index_dir=system_path("index"), encoder,
+                                       metadisciplines_dir=system_path("metadisciplines"))
     println("corpus opened in ", round(secs; digits=1), " s")
     # what every step names as the versions it ran with (RAGKit): the kit, this app, the engine, the models, the prompts
     record_versions!(; app_dir=dirname(@__DIR__), encoder, generator)
     println("versions: ", versions_key(), " (app ", get(versions()["app"], "commit", versions()["app"]), get(versions()["app"], "dirty", false) ? ", with changes" : "", ")")
 
-    open_usage_log(get(ENV, "REPOSMX_USAGE_LOG", joinpath(root, data_name("folders.data"), "web", "usage_log")))
-    log_event("start", Dict{String,Any}("versions_key" => versions_key(), "versions" => versions()))
-    usage_log().active = false                                  # the warm-up requests are not recorded
-    println("usage log: ", has_usage_log() ? usage_log().folder : "off")
+    app_service!(Service(store, generator, conversations, mount(), search_slots(), system_option("show_text"), now()))
+    nothing
+end
 
-    SERVICE[] = Service(store, generator, conversations, prefix, Base.Semaphore(lim.concurrent_searches),
-                        get(ENV, "REPOSMX_SHOW_TEXT", "0") == "1", now())
-    routes()
-    # As soon as it listens, one request to each route: the compilation is paid here and not at the first visit. It
-    # is not a check: if Ollama is not there, the dense search fails here silently and is reported in the query.
+"""
+    warm_up(app, base)
+
+As soon as the server listens (RAGKit calls it with the system's base URL, its usage log off), one request to each
+route: the compilation is paid here and not at the first visit. It is not a check: if Ollama is not there, the dense
+search fails here silently and is reported in the query. The warm-up's conversations are forgotten.
+"""
+function warm_up(app, base)
+    s = service()
     warmup = escapeuri(t("api.warmup_query"))                    # a query in the corpus language, so BM25 finds something
     warmup_author = escapeuri(t("api.warmup_author"))
     warmup_references = escapeuri(t("api.warmup_references"))
-    Threads.@spawn begin
-        base = "http://127.0.0.1:$port$prefix"
-        get_status(route; h=Pair{String,String}[]) = HTTP.get(base * route, h; connect_timeout=1, request_timeout=120, status_exception=false).status
-        for _ in 1:300
-            try
-                get_status("/api/health") == 200 && break
-            catch
-            end
-            sleep(0.1)
+    get_status(route; h=Pair{String,String}[]) = HTTP.get(base * route, h; connect_timeout=1, request_timeout=120, status_exception=false).status
+    try
+        get_status("/"); get_status("/api/collections"); get_status("/alternative"); get_status("/map"); get_status("/api/metadisciplines")
+        get_status("/api/health")
+        get_status("/authors?q=$warmup_author"); get_status("/api/authors?q=$warmup_author&list_size=3")
+        get_status("/references?q=$warmup_references"); get_status("/api/references?q=$warmup_references&list_size=3")
+        for m in modes(s.store)
+            get_status("/api/search?q=$warmup&reading=3&mode=$m")
+            get_status("/search?q=$warmup&reading=3&mode=$m"; h=["HX-Request" => "true"])
         end
-        secs = @elapsed try
-            get_status("/"); get_status("/api/collections"); get_status("/alternative"); get_status("/map"); get_status("/api/metadisciplines")
-            get_status("/authors?q=$warmup_author"); get_status("/api/authors?q=$warmup_author&list_size=3")
-            get_status("/references?q=$warmup_references"); get_status("/api/references?q=$warmup_references&list_size=3")
-            for m in modes(store)
-                get_status("/api/search?q=$warmup&reading=3&mode=$m")
-                get_status("/search?q=$warmup&reading=3&mode=$m"; h=["HX-Request" => "true"])
-            end
-            lock(() -> empty!(conversations.live), conversations.lock)       # the warm-up's do not count
-        finally
-            usage_log().active = true
-        end
-        println("routes warmed in ", round(secs; digits=1), " s\nready: ", base, "/")
-        flush(stdout)
+    finally
+        lock(() -> empty!(s.conversations.live), s.conversations.lock)       # the warm-up's do not count
     end
-    # No access log (it would carry the query text), no /docs or /metrics, no traces to the client.
-    Oxygen.serve(; host="127.0.0.1", port=port, prefix=isempty(prefix) ? nothing : prefix, parallel=true,
-                 docs=false, metrics=false, show_errors=false, show_banner=false, access_log=nothing)
+    nothing
 end
+
+"What RAGKit needs of this app to serve it (server.toml's `app = \"ReposMxWeb\"`)."
+const RAGKIT_APP = AppDef(; name="ReposMxWeb", dir=dirname(@__DIR__),
+                          paths=["repos", "index", "metadisciplines"], options=Dict("show_text" => false), sessions=false,
+                          load_settings=load_settings!, start, routes, warm_up)
 
 end

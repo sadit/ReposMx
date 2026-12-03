@@ -1,6 +1,6 @@
 # The JSON face: the contract for any client that is not the web interface. The pages of pages.jl call the same
 # functions of corpus_store.jl, not these routes. No answer carries paths of files of our copy; the text of the
-# full-text parts comes out only if the service was started with REPOSMX_SHOW_TEXT=1. What a client reads in an error
+# full-text parts comes out only if its system has show_text = true (server.toml). What a client reads in an error
 # comes from ui/<lang>/strings/api.toml.
 
 const MAX_QUERY = 1000       # characters
@@ -246,7 +246,7 @@ function guarded(f, on_error=fail)
 end
 
 function api_search(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     p = parse_request(req, s)
     r = run_search(s, p)
     log_event("search", log_search(p, p.profile, r))
@@ -261,7 +261,7 @@ reply carries `conv` and `step` to follow it. It waits for the end. The page doe
 `/answer-stream`. The step comes as in `/api/conversation` (with `requests=1`, with the model's request).
 """
 function api_answer(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     s.generator === nothing && return fail(t("api.no_generator"), 503)
     c, n = new_step!(s, parse_request(req, s))
     p = c.steps[n]
@@ -287,7 +287,7 @@ steps ran with, the profile copy and the steps with their times, cost and answer
 each step brings the model's request too; without it, its SHA-1.
 """
 function api_conversation(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     c = live_conversation(s.conversations, get(Dict(query_pairs(req)), "id", ""))
     c === nothing && throw(NoConversation())
     Oxygen.json(merge(conversation_dict(s.conversations, c; requests=asks_requests(req)), Dict{String,Any}("max_steps" => s.conversations.max_steps)))
@@ -308,7 +308,7 @@ function list_query(req, s)
 end
 
 function api_authors(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     q, repo, list_size = list_query(req, s)
     authors, ms = Base.acquire(() -> search_authors(s.store, q; repo, list_size), s.slots)
     log_list_search("authors", q, repo, list_size, ms, [string(dget(a, "author.id")) for a in authors], client_of(req))
@@ -318,7 +318,7 @@ function api_authors(req::HTTP.Request)
 end
 
 function api_references(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     q, repo, list_size = list_query(req, s)
     docs, ms = Base.acquire(() -> search_references(s.store, q; repo, list_size), s.slots)
     log_list_search("references", q, repo, list_size, ms, [d.document for d in docs], client_of(req))
@@ -327,7 +327,7 @@ function api_references(req::HTTP.Request)
         "matching" => d.matching, "bm25" => round4(d.bm25)) for d in docs]))
 end
 
-api_collections(req::HTTP.Request) = (s = SERVICE[]; Oxygen.json(Dict(
+api_collections(req::HTTP.Request) = (s = service(); Oxygen.json(Dict(
     "collections" => ["documents", "authors", "references"],
     "document_modes" => String.(collect(modes(s.store))),
     "repos" => s.store.repos,
@@ -337,13 +337,13 @@ api_collections(req::HTTP.Request) = (s = SERVICE[]; Oxygen.json(Dict(
 
 "The graph of the metadisciplines: `nodes` (id, name, name_en, description, color, size (its documents), words, position) and `links` (source, target, similarity, shared, jaccard), with the code's names (project.jl maps the file's)."
 function api_metadisciplines(req::HTTP.Request)
-    g = SERVICE[].store.graph
+    g = service().store.graph
     g === nothing && return fail(t("api.no_metadisciplines"), 404)
     Oxygen.json(g)          # already with the code's names (open_store)
 end
 
 function api_health(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     Oxygen.json(Dict("status" => "up", "since" => string(s.started), "julia" => string(VERSION),
                      "dense" => has_dense(s.store), "units" => s.store.units, "dense_documents" => s.store.documents,
                      "generator" => s.generator === nothing ? nothing :

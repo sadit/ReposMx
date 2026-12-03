@@ -3,11 +3,12 @@
 # only RAGKit and src/project.jl read this file. The data keeps the language of its source: the names on the right side of the
 # [data.*] tables are those of the files, of the engine and of the records, and they are never translated.
 #
-# Precedence for the limits: an environment variable (the ones serve.sh and generator.env set) > this file.
-# Another file: REPOSMX_CONFIG=/path/to/rag.toml.
+# It is one RAG system: a server (RAGKit, server.toml next to it) serves it at a mount, with its data folders, the port,
+# the encoder's URL and the generators. Nothing here is read from the environment.
 
 [project]
 name = "ReposMx"
+lang = "es"                              # the UI language (ui/<lang>/)
 
 [documents]
 # The part of a document that is public metadata of the entry (its record): its text may be shown. Any other part
@@ -41,20 +42,13 @@ discipline = "disciplina"
 
 [encoder]
 # The query encoder (RAGKit, Ollama): the contract with the stored vectors, not text for the visitor. The instruction is
-# byte-exact (it was the core's Dense.QUERY_INSTRUCTION until 2026-12-02). OLLAMA_MODEL overrides the model.
+# byte-exact (it was the core's Dense.QUERY_INSTRUCTION until 2026-12-02). Where Ollama is, is server.toml's [encoder] url.
 model = "qwen3-embedding:0.6b-fp16"
 dim = 1024
 instruction = "Instruct: Dada una pregunta o un tema, recupera fragmentos de tesis, artículos y otros documentos académicos que lo traten\nQuery: "
 
 # ---------------------------------------------------------------------------------------------------------------
 # The data's names. Left: the code's name; right: the name in the data.
-
-[data.folders]
-# Under the repository's root (REPOSMX_ROOT): the corpus, the index and the metadisciplines.
-data = "data"
-repos = "repos"
-index = "index"
-metadisciplines = "metadisciplines"
 
 [data.record]
 # The metadata of a document in the engine (docs_content) and of each reference.
@@ -151,13 +145,11 @@ metadisciplines = "metadisciplinas"
 # may then change them at run time (and per user, in its account); this file gives the starting values.
 
 [limits.session]
-max_steps = 6                            # questions per conversation, for everyone while there are no users (REPOSMX_STEPS)
+max_steps = 6                            # questions per conversation, for everyone while there are no users
 
 [limits.service]
-concurrent_searches = 16                 # REPOSMX_CONCURRENT
-answer_queue = 8                         # answers being written or waiting (REPOSMX_QUEUE)
-writers = 1                              # answers at once (REPOSMX_WRITERS)
-suggestions = 3                          # follow-up questions asked with each answer; 0 for none (REPOSMX_SUGGESTIONS)
+suggestions = 3                          # follow-up questions asked with each answer; 0 for none
+# (the simultaneous searches are the process's and the answer queue and answers at once the generator's: server.toml)
 
 [users]
 enabled = false                          # true once the accounts are in
@@ -187,7 +179,7 @@ per_guest_daily_credits = 0
 ttl_days = 7
 
 # ---------------------------------------------------------------------------------------------------------------
-# The disclaimer at the foot of every page, per UI language (the one REPOSMX_LANG picks): what this demo is and is
+# The disclaimer at the foot of every page, per UI language (the one [project] lang picks): what this demo is and is
 # not, and what it keeps: the prototype's terms and conditions of use. It is the project's, not the code's, so each RAG
 # writes its own. The page shows `terms`, which leads the rest; `demo`; `generated` if there is a generator, and
 # `external` if that generator is an outside API; and `logged` or `not_saved` depending on the usage log. A phrase that

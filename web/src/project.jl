@@ -1,6 +1,6 @@
 # What is particular to ReposMx, read from rag.toml: its settings and how its data maps to the code's names. The parts every
 # RAG has (the data's names, the disclaimer, the limits, `load_project!`) are RAGKit's (RAGKit/src/config.jl); this file is
-# the app's hook (`load_settings!`, registered in `__init__`) and its own helpers. The code asks by its own names
+# the app's hook (`load_settings!`, RAGKIT_APP's `load_settings`) and its own helpers. The code asks by its own names
 # (`data_name("record.title")`) and never writes a data name; the data keeps the language of its source.
 
 "The field of `d` (a record, a profile, a file's item) that the data calls `data_name(key)`; `default` if it is not there."
@@ -22,12 +22,24 @@ end
 "The collections a conversation searches (rag.toml `[collections] order`): the profiles name them."
 collection_keys() = String.(setting("collections.order"))
 
-"The app's settings in rag.toml (`[documents]`, `[cti]`, `[collections]`); run by every `load_project!` (registered in `__init__`)."
+"""
+This app's settings, kept in the App (RAGKit's `app_settings`), not in the module: one process can serve two rag.toml.
+Its rag.toml settings are read through `setting` (the project the App holds); here, what is read once from the language
+folder: ui/<lang>/collections.toml, by file.
+"""
+struct Settings
+    names::Dict{String,Dict{String,Any}}
+    lock::ReentrantLock
+end
+settings() = app_settings()::Settings
+
+"The app's settings in rag.toml (`[documents]`, `[cti]`, `[collections]`); run by every `load_project!` (RAGKIT_APP's `load_settings`)."
 function load_settings!(p::AbstractDict)
     for key in ("documents.public_section", "cti.levels", "cti.discipline", "collections.order")
         setting(key)
     end
     setting("cti.discipline") in setting("cti.levels") || error("$(project_file()): cti.discipline is not among cti.levels")
+    app_settings!(Settings(Dict{String,Dict{String,Any}}(), ReentrantLock()))
     nothing
 end
 

@@ -616,7 +616,7 @@ Only list (`/list`): up to MAX_DOCUMENT_LIST_SIZE documents with the filters of 
 (`list_documents` in corpus_store.jl). With htmx it returns the list for `#list`; without htmx, the page with it.
 """
 function page_list(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     view = view_of(req)
     html = try
         p = parse_request(req, s; no_query=true)
@@ -681,7 +681,7 @@ Documents in the `view` (:home or :alternative): the cover page, a live conversa
 alternative, an author's output (`?author=`; on the home page it also leads to the alternative).
 """
 function documents_page(req::HTTP.Request, view::Symbol)
-    s = SERVICE[]
+    s = service()
     d = Dict(query_pairs(req))
     c, notice_, status = nothing, "", 200
     if haskey(d, "conv")
@@ -706,7 +706,7 @@ A question: adds the step to the conversation (`conv`) or to a new one. With htm
 changes outside it; without htmx it sends to the page of the conversation, so that reloading it does not repeat the question.
 """
 function page_search(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     htmx = is_htmx(req)
     view = view_of(req)
     msg, status = "", 200
@@ -764,7 +764,7 @@ end
 chips(xs; n=8) = join(("""<span class="$CHIP_CLASS">$(esc(string(x)))</span>""" for x in first(xs, n)), " ")
 
 function page_authors(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     q, repo = list_params(req, s)
     io = IOBuffer()
     print(io, list_form(s, "/authors", q, repo, t("pages.authors.example"), t("pages.list_form.search")))
@@ -801,7 +801,7 @@ function page_authors(req::HTTP.Request)
 end
 
 function page_references(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     q, repo = list_params(req, s)
     io = IOBuffer()
     print(io, list_form(s, "/references", q, repo, t("pages.references.example"), t("pages.list_form.search")))
@@ -840,7 +840,7 @@ end
 # The map of the metadisciplines: the graph (ui/common/map.js, D3 on canvas) to see them and navigate.
 
 function page_map(req::HTTP.Request)
-    s = SERVICE[]
+    s = service()
     has_metadisciplines(s.store) || return Oxygen.html(page(s, :map, t("pages.map.title"), notice(t("pages.map.none"))); status=404, headers=HTML_HEADERS)
     heading = """
     <header class="mb-4">
@@ -877,7 +877,7 @@ sse_event(name, data) = string("event: ", name, "\ndata: ", JSON.json(data), "\n
 const SSE_STATE_EVENTS = Dict(:waiting => "wait", :reading => "reading", :saturated => "busy")
 
 function answer_stream(stream::HTTP.Stream)
-    s = SERVICE[]
+    s = service()
     HTTP.setheader(stream, "Content-Type" => "text/event-stream; charset=utf-8")
     HTTP.setheader(stream, "Cache-Control" => "no-store")
     HTTP.setheader(stream, "X-Accel-Buffering" => "no")

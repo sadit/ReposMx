@@ -21,6 +21,6 @@ end
 Step(r::SearchResponse, profile::Profile, trace::Trace) = Step(r.query, profile.key, profile_name(profile.key), r.mode, r.repo, r.cti, r.meta, r.author, r.results, r.ms, nothing, trace)
 
 "The step's own fields as JSON (the kit adds `times`, `cost`, `versions`, `answer` and `rewrite_request`)."
-step_dict(p::Step) = (s = SERVICE[]; Dict{String,Any}(
+step_dict(p::Step) = (s = service(); Dict{String,Any}(
     "query" => p.query, "profile" => p.profile, "profile_name" => p.profile_name, "mode" => String(p.mode), "repo" => p.repo, "cti" => cti_dict(p.cti),
     "metadiscipline" => metadiscipline_dict(s, p.meta), "author" => as_dict(s, p.author), "results" => [as_dict(s, x) for x in p.results]))

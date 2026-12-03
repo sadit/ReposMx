@@ -1,0 +1,50 @@
+# The server of the web demo (RAGKit's server.jl; RAG-Ambiental's PLAN.md 2.39, «Configuración global del servidor y un
+# rag.toml por sistema»): one per process. It says where it listens, where Ollama is, which generators there are and how
+# their API is used, and which RAG systems it serves (each one a rag.toml at a mount, with its data folders). Paths are
+# relative to this file. It has no secrets: the keys are in the secrets file it names (outside git, mode 600):
+# [generators.<name>] key = "…".
+#
+# Another instance (a test on another port, other data folders): another server.toml, `serve.sh other.toml`.
+
+[server]
+host = "127.0.0.1"                       # only this machine: the gateway (portero) publishes it outward
+port = 8790
+threads = 16                             # serve.sh gives them to julia -t
+concurrent_searches = 16                 # simultaneous searches in the whole process
+secrets = "../data/web/secrets.toml"     # [generators.remote] key
+
+[encoder]
+url = "http://127.0.0.1:11434"           # Ollama; the model and its instruction are rag.toml's [encoder]
+
+[generators]
+default = "remote"                       # the generator of the systems whose rag.toml picks none; "" serves only the search
+
+[generators.remote]
+# An OpenAI-compatible API (the Qwen API of the RAG Ambiental).
+api = "openai"
+url = "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"
+model = "qwen3.6-flash"
+name = "Qwen3.6-Flash"
+writers = 1                              # answers at once: the API's contracted plan admits one or two
+answer_queue = 8                         # answers being written or waiting
+extra = { enable_thinking = false }      # without reasoning (2026-11-25): the demos do not need it and it costs time and tokens
+
+[generators.local]
+# Qwen3-4B-Instruct (Q4_K_M) in Ollama, on CPU: one answer at a time (the model takes all the cores).
+api = "ollama"
+url = "http://127.0.0.1:11434"
+model = "qwen3:4b-instruct"
+name = "Qwen3-4B"
+writers = 1
+answer_queue = 8
+
+[[systems]]
+name = "reposmx"
+app = "ReposMxWeb"
+config = "rag.toml"
+mount = "/reposmx"                       # "" to serve at the root
+usage_log = "../data/web/usage_log"      # the usage log; "" to not keep it
+repos = "../data/repos"                  # the corpus
+index = "../data/index"                  # the index (BM25, the database and the dense project)
+metadisciplines = "../metadisciplines"   # the metadisciplines (the map); a folder without them serves without the map
+show_text = false                        # true: show the text of the parts of the full text (only the record's by default)

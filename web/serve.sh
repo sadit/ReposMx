@@ -1,24 +1,19 @@
 #!/bin/sh
-# Starts the web demo (docs/plan-rag-web.md, phase 2): one Julia 1.13 process with the ReposMx index embedded and
-# Oxygen, on 127.0.0.1 only. Dense search needs Ollama with qwen3-embedding:0.6b-fp16 (the same as AmbientalWeb)
-# and the dense project (ReposMx.Dense.export_units, colab/codifica_cli.sh, build_dense_project).
-# Usage: web/serve.sh [port]        (8790; prefix in REPOSMX_PREFIX, /reposmx if not given)
+# Starts the web demo (docs/plan-rag-web.md): one Julia 1.13 process with the ReposMx index embedded and Oxygen, served
+# by RAGKit from a server.toml (where it listens, Ollama's URL, the generators, the systems it serves; the keys in the
+# secrets file it names), on 127.0.0.1 only. Dense search needs Ollama with qwen3-embedding:0.6b-fp16 (the same as
+# AmbientalWeb) and the dense project (ReposMx.Dense.export_units, colab/codifica_cli.sh, build_dense_project). Ready
+# when it prints `ready: http://127.0.0.1:<port><mount>/`.
+# Usage: web/serve.sh [server.toml]    (this folder's server.toml if not given)
+# A second instance (a test): its own server.toml, with another port and another usage log folder (or "").
 HERE="$(cd "$(dirname "$0")" && pwd)"
+CONF="${1:-$HERE/server.toml}"
+[ -f "$CONF" ] || { echo "no server configuration at $CONF" >&2; exit 1; }
+CONF="$(cd "$(dirname "$CONF")" && pwd)/$(basename "$CONF")"
 CHANNEL="${JULIA_CHANNEL:-$(juliaup status 2>/dev/null | grep -o '1\.13[^ ]*' | head -1)}"
 [ -n "$CHANNEL" ] || { echo "Julia 1.13 is missing (juliaup add 1.13)" >&2; exit 1; }
-export REPOSMX_PORT="${1:-${REPOSMX_PORT:-8790}}"
-# The generator behind an OpenAI-compatible API: address, model and key in a file outside git, with lines
-# VARIABLE=value (REPOSMX_GENERATOR_API, REPOSMX_GENERATOR, REPOSMX_GENERATOR_KEY, ...). Without it only search is
-# served. What is already in the environment is not overwritten.
-GEN="$HERE/../data/web/generator.env"
-if [ -f "$GEN" ]; then
-    while IFS='=' read -r k v; do
-        case "$k" in
-            *[!A-Z0-9_]*) continue ;;                          # only clean variable names
-        esac
-        case "$k" in
-            REPOSMX_*) eval "[ -n \"\${$k+x}\" ]" || export "$k=$v" ;;
-        esac
-    done < "$GEN"
-fi
-exec julia +"$CHANNEL" --project="$HERE" -t "${REPOSMX_THREADS:-16}" -e 'using ReposMxWeb; ReposMxWeb.main()'
+# the threads are a flag of julia: server.toml's [server] threads
+THREADS="$(awk '/^[ \t]*\[/ { s = ($0 ~ /^[ \t]*\[server\][ \t]*(#.*)?$/) }
+                s && /^[ \t]*threads[ \t]*=/ { sub(/#.*/, ""); sub(/^[^=]*=/, ""); gsub(/[ \t]/, ""); print; exit }' "$CONF")"
+case "$THREADS" in ''|*[!0-9]*) echo "$CONF: [server] threads must be a number" >&2; exit 1 ;; esac
+exec julia +"$CHANNEL" --project="$HERE" -t "$THREADS" -e 'using RAGKit, ReposMxWeb; RAGKit.serve(ARGS[1])' "$CONF"
