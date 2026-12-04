@@ -332,3 +332,13 @@ Igual que en RAG-Ambiental (commit `948e02a` allá):
   una para los tres (hoy da lo mismo). Pruebas del molde: 55 bien. Instancias aparte: RAG-Ambiental 128 bien (con
   respuestas redactadas), RAG-Legistlan 139, ReposMx igual a su captura y una respuesta redactada real con sus citas.
   Los demos apuntan por ahora al RAGKit local (`path`); antes del commit vuelven a GitHub fijos en su `Manifest`.
+
+**2026-12-04: cuentas, sólo invitados** (RAG-Ambiental, PLAN.md 2.38; el usuario: «ReposMx no tiene cuentas como tal, son
+sesiones anónimas tipo invitado para evitar sobrecostos y usos abusivos»). El demo tiene su árbol de cuentas
+(`data/web/accounts`, RocksFS; con `accounts-backups/` al lado): quien pregunta es invitado desde su primera pregunta
+(galleta `ragkit`), con 4 preguntas por conversación y a lo más 30 invitados nuevos al día; sus conversaciones se guardan
+48 horas después de su última pregunta (`rag.toml` `[users.guest]`) y su cuenta de invitado vive 2 días. Sin registrados
+ni invitaciones (`[users] invitations = false`). Para releer lo guardado, `web/src/conversation.jl` gana `step_from`; lo
+guardado lleva el texto de todas las partes (la API sigue sin el del texto completo). La `admin_key` del archivo de
+secretos abre las rutas `/api/admin/…` (topes sin reiniciar). Encendido ese día.
+

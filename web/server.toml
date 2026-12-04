@@ -43,6 +43,7 @@ name = "reposmx"
 app = "ReposMxWeb"
 config = "rag.toml"
 mount = "/reposmx"                       # "" to serve at the root
+accounts = "../data/web/accounts"        # the accounts tree (RocksFS): the guests and their conversations; "" for none
 usage_log = "../data/web/usage_log"      # the usage log; "" to not keep it
 repos = "../data/repos"                  # the corpus
 index = "../data/index"                  # the index (BM25, the database and the dense project)

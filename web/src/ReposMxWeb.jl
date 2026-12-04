@@ -122,7 +122,7 @@ function start(app)
     println("profiles: ", join(("$(profile_name(p.key)) ($(join(p.collections, "+")), reading $(p.reading))" for p in profiles()), ", "),
             "; the guest's reading_quota: ", reading_quota())
     steps = lim.max_steps
-    conversations = Conversations{Step}(nothing; max_steps=steps, step_dict)
+    conversations = Conversations{Step}(accounts_tree(); app=project_name(), max_steps=steps, step_dict, step_from)   # a guest's, kept 48 hours
 
     # The generator (RAGKit): the server's default, or the one rag.toml picks; `nothing` serves only the search.
     generator = app_generator(; max_steps=steps)
@@ -170,7 +170,7 @@ end
 
 "What RAGKit needs of this app to serve it (server.toml's `app = \"ReposMxWeb\"`)."
 const RAGKIT_APP = AppDef(; name="ReposMxWeb", dir=dirname(@__DIR__),
-                          paths=["repos", "index", "metadisciplines"], options=Dict("show_text" => false), sessions=false,
+                          paths=["repos", "index", "metadisciplines"], options=Dict("show_text" => false),
                           load_settings=load_settings!, start, routes, warm_up)
 
 end

@@ -152,20 +152,22 @@ suggestions = 3                          # follow-up questions asked with each a
 # (the simultaneous searches are the process's and the answer queue and answers at once the generator's: server.toml)
 
 [users]
-enabled = false                          # true once the accounts are in
+enabled = true                           # the accounts (RAGKit, PLAN.md 2.38 of RAG-Ambiental): on since 2026-12-04
+invitations = false                      # registered users, by invitation link (none here: only guests)
 
 [users.guest]
-# A visitor without an account: its sessions are not saved.
+# A visitor without an account: its conversations are kept 48 hours after their last question.
 questions_per_session = 4
-saves_sessions = false
-ttl_days = 7                             # a guest that does not come back expires
+saves_sessions = true
+session_ttl_hours = 48                   # how long a kept conversation lives after its last question
+ttl_days = 2                             # a guest that does not come back expires (with what it kept)
 reading_quota = 6                        # the most fragments the model reads per question (while there are no users, everyone's)
 
 [users.registered]
-# By invitation link for now (later, Google OAuth2 or similar).
+# By invitation link (later, Google OAuth2 or similar); off here while `invitations = false`.
 questions_per_session = 10               # it can be raised, also per user in its account
 saves_sessions = true
-session_ttl_days = 7
+session_ttl_hours = 168                  # 7 days after its last question
 reading_quota = 6                        # the same as a guest's for now
 
 [users.guests]

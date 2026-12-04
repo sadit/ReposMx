@@ -226,8 +226,7 @@ end
 # Documents: a conversation
 
 "The row where the question is typed; it is sent again with every step (question count, limit)."
-function question_box(s, steps::Int; oob::Bool=false, view::Symbol=:home, can_list::Bool=true)
-    limit = s.conversations.max_steps
+function question_box(s, steps::Int; oob::Bool=false, view::Symbol=:home, can_list::Bool=true, limit::Int=questions_allowed(s.conversations))
     attr = oob ? " hx-swap-oob=\"true\"" : ""
     steps >= limit && return """
     <div id="question-box"$attr class="rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink">
@@ -269,7 +268,7 @@ function search_form(s, c::Union{Nothing,Conversation}, author::Union{Nothing,Au
       $(hidden_input("conv", c === nothing ? "" : c.id))
       $(hidden_input("author", author === nothing ? "" : author.id))
       $(view == :alternative ? hidden_input("view", "alternative") : "")
-      $(question_box(s, length(steps); view, can_list=author === nothing))
+      $(question_box(s, length(steps); view, can_list=author === nothing, limit=step_limit(s.conversations, c)))
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <span class="text-muted">$(t("pages.form.how"))</span>
     """)
@@ -371,7 +370,7 @@ function result_groups(s, p::Step, n::Int, base::Int)
 end
 
 "A step of the conversation: the question, the answer and its foldable sources (open only in the last)."
-function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, base::Int)
+function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, base::Int, limit::Int=questions_allowed(s.conversations))
     io = IOBuffer()
     print(io, """
     <section id="p$n" data-step data-metadisciplines="$(html_escape(count_metadisciplines(s, p.results)))" class="scroll-mt-4">
@@ -388,7 +387,7 @@ function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, bas
         read = length(p.results)                     # the model reads all of them (bounded by the reading_quota)
         if p.answer !== nothing
             print(io, answer_box(s.prefix, s.generator, conv, n, base, p.answer.read > 0 ? p.answer.read : read, p.answer;
-                                 suggestions=last_one && n < s.conversations.max_steps ? p.answer.suggestions : String[]))
+                                 suggestions=last_one && n < limit ? p.answer.suggestions : String[]))
         elseif last_one
             print(io, answer_box(s.prefix, s.generator, conv, n, base, read, nothing))
         else
@@ -424,7 +423,7 @@ function documents_heading(s, author::Union{Nothing,Author}; view::Symbol=:alter
       <h1 class="text-2xl font-semibold tracking-tight text-accent sm:text-3xl"><a href="$(home_path(s, view))">$(t("pages.nav.documents"))</a></h1>
       <p class="mt-2 text-sm leading-relaxed text-ink">$(t("pages.heading.intro"))$total$(view == :home && has_metadisciplines(st) ?
         " " * t("pages.heading.map_hint") : "")$(s.generator === nothing ? "" :
-        " " * t("pages.heading.answers"; max=s.conversations.max_steps))</p>
+        " " * t("pages.heading.answers"; max=questions_allowed(s.conversations)))</p>
       $(s.generator === nothing ? "" : """<p class="mt-2 text-xs leading-relaxed text-muted">$(t("pages.heading.queue_note"; slow=slow_notice(s.generator)))</p>""")
       $production
       <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">$(view == :home ?
@@ -440,7 +439,7 @@ function documents_view(s, c::Union{Nothing,Conversation}, author::Union{Nothing
     title = isempty(steps) ? (author === nothing ? "" : author.name) : first(steps).query
     body = """
     <main id="steps" class="space-y-8">
-    $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i)) for (i, p) in enumerate(steps)), "\n"))
+    $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i), limit=step_limit(s.conversations, c)) for (i, p) in enumerate(steps)), "\n"))
     </main>
     <div id="notices" class="mt-4">$notices</div>
     $(search_form(s, c, author; initial_meta=meta))
@@ -477,7 +476,7 @@ function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""
         body = """
         $(documents_heading(s, nothing; view=:home))
         <main id="steps" class="space-y-8">
-        $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i)) for (i, p) in enumerate(steps)), "\n"))
+        $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i), limit=step_limit(s.conversations, c)) for (i, p) in enumerate(steps)), "\n"))
         </main>
         <div id="notices" class="mt-4">$notices</div>
         $(search_form(s, c, nothing; initial_meta=m, view=:alternative))
@@ -511,7 +510,7 @@ function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""
       <div class="order-2 min-w-0 flex-1 lg:order-1">
         $(documents_heading(s, nothing; view=:home))
         <main id="steps" class="space-y-8">
-        $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i)) for (i, p) in enumerate(steps)), "\n"))
+        $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i), limit=step_limit(s.conversations, c)) for (i, p) in enumerate(steps)), "\n"))
         </main>
         <div id="notices" class="mt-4">$notices</div>
         $(search_form(s, c, nothing; initial_meta=m, view=:home))
@@ -626,8 +625,8 @@ function page_search(req::HTTP.Request)
         c, n = new_step!(s, p)             # writing does not start here: the page asks for it on opening the stream
         where_to = "$(home_path(s, view))?conv=$(c.id)"
         htmx || return HTTP.Response(303, ["Location" => where_to * "#p$n", HTML_HEADERS...])
-        body = string(step_html(s, c.id, n, c.steps[n]; last_one=true, base=fragments_before(c, n)),
-                      question_box(s, n; oob=true, view, can_list=isempty(p.author)), hidden_input("conv", c.id; oob=true),
+        body = string(step_html(s, c.id, n, c.steps[n]; last_one=true, base=fragments_before(c, n), limit=c.max_steps),
+                      question_box(s, n; oob=true, view, can_list=isempty(p.author), limit=c.max_steps), hidden_input("conv", c.id; oob=true),
                       """<div id="notices" hx-swap-oob="true" class="mt-4"></div>""")
         return Oxygen.html(body; headers=[HTML_HEADERS..., (isempty(p.conv) ? "HX-Push-Url" : "HX-Replace-Url") => where_to])
     catch e

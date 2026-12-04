@@ -133,7 +133,7 @@ function new_step!(s, p::SearchRequest)
     if !isempty(p.conv)
         c = live_conversation(cs, p.conv)
         c === nothing && throw(NoConversation())
-        length(c.steps) >= cs.max_steps && throw(StepLimit(cs.max_steps))        # before searching
+        length(c.steps) >= c.max_steps && throw(StepLimit(c.max_steps))          # before searching
     end
     profile = !p.explicit && c !== nothing ? c.profile : p.profile          # following without naming one: the conversation's
     r = run_search(s, p, profile)
@@ -236,14 +236,16 @@ function api_answer(req::HTTP.Request)
     s.generator === nothing && return fail(t("api.no_generator"), 503)
     c, n = new_step!(s, parse_request(req, s))
     p = c.steps[n]
-    if !isempty(p.results)
+    refusal = answer_refusal(c)                                # with accounts: nobody's conversation, no answer
+    if refusal === nothing && !isempty(p.results)
         # with the conversation's profile and history; if another question no longer fits, none is proposed (RAGKit, answer_step!)
         secs = @elapsed ans = answer_step!(s.conversations, c, n, s.generator, fragment_hook; collection=collection_hook)
         log_line(ans, secs, n)
         log_answer(c, n, ans, secs)
     end
     d = step_json(s.conversations, p; requests=asks_requests(req))
-    d["conv"], d["step"], d["max_steps"] = c.id, n, s.conversations.max_steps
+    d["conv"], d["step"], d["max_steps"] = c.id, n, c.max_steps
+    refusal === nothing || (d["no_answer"] = refusal)
     d["profile"] = profile_dict(c.profile)
     d["first_fragment"] = fragments_before(c, n) + 1
     Oxygen.json(d)
@@ -261,7 +263,7 @@ function api_conversation(req::HTTP.Request)
     s = service()
     c = live_conversation(s.conversations, get(Dict(query_pairs(req)), "id", ""))
     c === nothing && throw(NoConversation())
-    Oxygen.json(merge(conversation_dict(s.conversations, c; requests=asks_requests(req)), Dict{String,Any}("max_steps" => s.conversations.max_steps)))
+    Oxygen.json(merge(conversation_dict(s.conversations, c; requests=asks_requests(req)), Dict{String,Any}("max_steps" => step_limit(s.conversations, c))))
 end
 
 "`q`, `repo` and `list_size` of a list of authors or of references; a parameter that no longer exists (`k`) is an error."
@@ -303,7 +305,7 @@ api_collections(req::HTTP.Request) = (s = service(); Oxygen.json(Dict(
     "document_modes" => String.(collect(modes(s.store))),
     "repos" => s.store.repos,
     "cti" => Dict(n => [Dict("value" => x.name, "documents" => x.items) for x in v] for (n, v) in s.store.cti),
-    "generator" => s.generator === nothing ? nothing : s.generator.name, "max_steps" => s.conversations.max_steps,
+    "generator" => s.generator === nothing ? nothing : s.generator.name, "max_steps" => questions_allowed(s.conversations),
     "profiles" => [profile_dict(p) for p in profiles()])))
 
 "The graph of the metadisciplines: `nodes` (id, name, name_en, description, color, size (its documents), words, position) and `links` (source, target, similarity, shared, jaccard), with the code's names (project.jl maps the file's)."
