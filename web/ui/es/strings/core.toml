@@ -30,8 +30,44 @@ rewrite_slow = "la reescritura tardó más de {secs} s"
 
 # Los temas de color, los mismos en todos los demos (RAGKit, kit.css y theme_select).
 [theme]
+label = "Tema"
 slate = "Pizarra"
 solarized_light = "Solarized claro"
 solarized_dark = "Solarized oscuro"
 classic = "Clásico"
 auto = "Automático (del sistema)"
+
+# Las páginas (RAGKit, page.jl): el aviso de una conversación perdida.
+[page]
+no_conversation = "Esa conversación ya no está en la memoria del servidor (se pierden al reiniciarlo o cuando llevan mucho sin usarse)."
+start_new_conversation = "Empezar una conversación nueva"
+
+# Lo que dice quien espera: es un demo con recursos limitados (RAGKit, slow_notice).
+[slow]
+local = "Este demo tiene recursos limitados (un solo servidor, sin GPU): redacta una respuesta a la vez y cada una tarda cerca de un minuto."
+remote = "Este demo tiene recursos limitados: redacta {amount} a la vez."
+one_answer = "una respuesta"
+n_answers = "{n} respuestas"
+
+# La caja de la respuesta redactada (RAGKit, answer_box).
+[answer]
+fragment_one = "el fragmento {n}"
+fragments_range = "los fragmentos {from} a {to}"
+title = "Respuesta redactada por un modelo"
+preparing = "Preparando la respuesta…"
+reading = "El modelo está leyendo {what}{conversation}."
+and_conversation = " y la conversación"
+local_extra = " {slow} Tarda unos 20 a 30 segundos en empezar a escribir."
+retry = "Intentar de nuevo"
+follow_up = "Para seguir"
+suggested_note = "Preguntas propuestas por el modelo a partir de los mismos fragmentos; al elegir una se busca de nuevo."
+noscript = "La respuesta redactada necesita JavaScript; las fuentes de abajo no."
+generated_by = "Texto generado por {name} con {what}{and_previous}; las citas llevan el número del documento en la lista de fuentes. Puede estar equivocado: verifícalo en las fuentes."
+and_previous = " y las preguntas y respuestas anteriores"
+
+# El flujo de la respuesta (RAGKit, answer_stream).
+[stream]
+gone = "Esta conversación ya no está en la memoria del servidor; empieza una nueva."
+written_in = "Redactada en {s} s."
+busy = "{slow} En este momento hay demasiadas en fila. Las fuentes de abajo son el resultado de tu búsqueda; espera un par de minutos y vuelve a intentarlo."
+unavailable = "El modelo que redacta no está disponible en este momento. Las fuentes de abajo son el resultado de tu búsqueda."

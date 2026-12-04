@@ -2,8 +2,6 @@
 # JSON en <head>; los `{nombre}` los llena quien los usa). Las que llevan marcas HTML se usan con `t_html`.
 
 new_conversation = "Conversación nueva"
-start_new_conversation = "Empezar una conversación nueva"
-no_conversation = "Esa conversación ya no está en la memoria del servidor (se pierden al reiniciarlo o cuando llevan mucho sin usarse)."
 searching = "Buscando…"
 
 [nav]
@@ -13,7 +11,6 @@ authors = "Autores"
 references = "Referencias"
 map = "Mapa"
 how_made = "Cómo se hizo ↗"
-theme = "Tema"
 
 [mode_help]
 dense = "Compara el significado de la pregunta con la ficha y con el inicio y el final del texto de cada documento (vectores de Qwen3-Embedding)."
@@ -46,11 +43,6 @@ filter_aria = "Filtrar disciplinas"
 data_before = "Los datos y la metodología están en"
 site_link = "el sitio de ReposMx"
 
-[slow]
-notice = "Este demo tiene recursos limitados: redacta {amount} a la vez."
-one_answer = "una respuesta"
-n_answers = "{n} respuestas"
-
 [question]
 limit_reached = "Esta conversación llegó al límite de {n} preguntas."
 placeholder_first = "Escribe una pregunta o un tema, por ejemplo: ¿qué se ha estudiado sobre la calidad del agua en acuíferos?"
@@ -77,20 +69,6 @@ search_here = "buscar aquí"
 search_here_title = "La misma pregunta, sólo en esta meta-disciplina"
 neighbors = "vecinas"
 neighbors_title = "Esta meta-disciplina en el mapa, con sus vecinas"
-
-[answer]
-fragment_one = "el fragmento {n}"
-fragments_range = "los fragmentos {from} a {to}"
-title = "Respuesta redactada por un modelo"
-preparing = "Preparando la respuesta…"
-reading = "El modelo está leyendo {what}{conversation}."
-and_conversation = " y la conversación"
-retry = "Intentar de nuevo"
-follow_up = "Para seguir"
-suggested_note = "Preguntas propuestas por el modelo a partir de los mismos fragmentos; al elegir una se busca de nuevo."
-noscript = "La respuesta redactada necesita JavaScript; las fuentes de abajo no."
-generated_by = "Texto generado por {name} con {what}{and_previous}; las citas llevan el número del documento en la lista de fuentes. Puede estar equivocado: verifícalo en las fuentes."
-and_previous = " y las preguntas y respuestas anteriores"
 
 [filters]
 meta = "meta-disciplina {name}"
@@ -176,12 +154,6 @@ intro = "Grupos de palabras clave que el acervo usa para lo mismo, en español o
 how_made = "Cómo se hicieron"
 canvas_aria = "Grafo de meta-disciplinas"
 noscript = "El mapa necesita JavaScript; las meta-disciplinas también se eligen en Documentos."
-
-[stream]
-gone = "Esta conversación ya no está en la memoria del servidor; empieza una nueva."
-written_in = "Redactada en {s} s."
-busy = "{slow} En este momento hay demasiadas en fila. Las fuentes de abajo son el resultado de tu búsqueda; espera un par de minutos y vuelve a intentarlo."
-unavailable = "El modelo que redacta no está disponible en este momento. Las fuentes de abajo son el resultado de tu búsqueda."
 
 # Lo que usan los guiones del navegador (ui/common/*.js); las plantillas llevan {nombre}.
 [js]

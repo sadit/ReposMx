@@ -1,11 +1,11 @@
 #!/bin/sh
-# Starts the web demo (docs/plan-rag-web.md): one Julia 1.13 process with the ReposMx index embedded and Oxygen, served
-# by RAGKit from a server.toml (where it listens, Ollama's URL, the generators, the systems it serves; the keys in the
-# secrets file it names), on 127.0.0.1 only. Dense search needs Ollama with qwen3-embedding:0.6b-fp16 (the same as
-# AmbientalWeb) and the dense project (ReposMx.Dense.export_units, colab/codifica_cli.sh, build_dense_project). Ready
-# when it prints `ready: http://127.0.0.1:<port><mount>/`.
+# Starts the web demo: one Julia 1.13 process with its corpus embedded and Oxygen, served by RAGKit from a server.toml
+# (where it listens, Ollama's URL, the generators, the systems it serves; the keys in the secrets file it names), on
+# 127.0.0.1 only. Ready when it prints `ready: http://127.0.0.1:<port><mount>/`. The demo's plan: docs/plan-rag-web.md.
+# Dense search needs Ollama with qwen3-embedding:0.6b-fp16 (the same as AmbientalWeb) and the dense project
+# (ReposMx.Dense.export_units, colab/codifica_cli.sh, build_dense_project).
 # Usage: web/serve.sh [server.toml]    (this folder's server.toml if not given)
-# A second instance (a test): its own server.toml, with another port and another usage log folder (or "").
+# A second instance (a test): its own server.toml, with another port and other data folders (sessions, usage log).
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CONF="${1:-$HERE/server.toml}"
 [ -f "$CONF" ] || { echo "no server configuration at $CONF" >&2; exit 1; }

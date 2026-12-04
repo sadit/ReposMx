@@ -32,7 +32,6 @@ struct SearchRequest
     client::String          # "browser" or "other": for the usage log, without keeping who it is
 end
 
-query_pairs(req::HTTP.Request) = [k => v for (k, v) in URIs.queryparampairs(URI(req.target))]
 
 function int_param(v::AbstractString, name, range)
     n = tryparse(Int, strip(v))
@@ -175,34 +174,6 @@ log_list_search(collection, q, repo, list_size, ms, found, client) =
     log_event("search", Dict{String,Any}("collection" => collection, "question" => q, "repo" => repo, "list_size" => list_size, "client" => client,
                                          "ms" => Dict("search" => round(ms; digits=1)), "found" => found))
 
-"What the usage log records of a step besides its own: its times, cost and versions (RAGKit's trace)."
-trace_log(p::Step) = Dict{String,Any}("times" => p.trace.times, "cost" => step_cost(p), "versions" => p.trace.versions)
-
-"""
-The written answer of a step, to the usage log, with the whole request it was written with (and its SHA-1): the
-questions of visitors, whose conversations are not saved, can be reproduced from here.
-"""
-function log_answer(c::Conversation, n::Int, r::Answer, seconds)
-    p = c.steps[n]
-    base = merge(trace_log(p), Dict{String,Any}("conv" => c.id, "step" => n, "question" => p.query, "text" => r.text, "cited" => r.cited,
-                                                "request_sha1" => r.request_sha1, "request" => r.request))
-    r.cached && return log_event("answer", merge(base, Dict{String,Any}("cached" => true)))
-    log_event("answer", merge(base, Dict{String,Any}("fragments_read" => r.read, "suggestions" => r.suggestions, "cached" => false,
-                                                     "tokens" => r.tokens, "ms" => Dict(k => round(v; digits=1) for (k, v) in r.ms), "seconds" => round(seconds; digits=1)));
-              answer_prompt_tokens=get(r.tokens, "prompt", 0), answer_completion_tokens=get(r.tokens, "completion", 0))
-end
-
-"A line in the server log: the time and what is given. (Also, with an `Answer`, one line per written answer.)"
-log_line(xs...) = (println(Dates.format(now(), "yyyy-mm-dd HH:MM:SS"), " ", xs...); flush(stdout))
-
-"One line in the log per written answer, without the query text or the answer's."
-function log_line(r::Answer, seconds, step::Int=1)
-    log_line("answer step=", step, " read=", r.read, r.cached ? " cached" :
-             string(" tokens=", get(r.tokens, "prompt", 0), "+", get(r.tokens, "completion", 0), " cached=", get(r.tokens, "cached", 0),
-                    " wait=", round(Int, r.ms["wait"]), " read=", round(Int, r.ms["read"]), " write=", round(Int, r.ms["write"])),
-             " ms=", round(Int, 1000 * seconds))
-end
-
 round4(x::Nothing) = nothing
 round4(x::Real) = round(Float64(x); digits=4)
 
@@ -344,7 +315,7 @@ end
 
 function api_health(req::HTTP.Request)
     s = service()
-    Oxygen.json(Dict("status" => "up", "since" => string(s.started), "julia" => string(VERSION),
+    Oxygen.json(Dict("status" => "up", "since" => string(s.started), "julia" => string(VERSION), "lang" => ui_lang(),
                      "dense" => has_dense(s.store), "units" => s.store.units, "dense_documents" => s.store.documents,
                      "generator" => s.generator === nothing ? nothing :
                                     Dict("model" => s.generator.model, "concurrent" => s.generator.concurrent,

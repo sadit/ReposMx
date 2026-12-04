@@ -21,14 +21,21 @@ empezó (sección 6).
 > simultáneas, la URL de Ollama, los generadores (`remote`, la API; `local`, Qwen3-4B en Ollama; respuestas a la vez y
 > cola son del generador) y el sistema que sirve (`reposmx` en `/reposmx`, con sus carpetas `repos`, `index`,
 > `metadisciplines`, el registro de uso y la opción `show_text`); la llave del generador va en el archivo de secretos
-> que nombra (`data/web/secrets.toml`, modo 600), que `web/make_secrets.jl` escribe una vez desde el viejo
-> `data/web/generator.env` (y dice qué variables viejas siguen puestas). `web/rag.toml` es el sistema: su idioma
+> que nombra (`data/web/secrets.toml`, modo 600), escrito una vez desde el viejo `data/web/generator.env` (ya
+> borrado). `web/rag.toml` es el sistema: su idioma
 > (`[project] lang`), sus límites (sin `concurrent_searches`, `answer_queue` ni `writers`) y ya sin `[data.folders]`. Se
 > arranca con `web/serve.sh [server.toml]` (`RAGKit.serve`); `web/generator.sh` consulta la API del generador. El estado
 > del demo vive en su `App` (nada en el módulo): el mismo proceso puede servirlo junto a otros sistemas. Las
 > `REPOSMX_*` del demo que se mencionan abajo (`REPOSMX_LANG`, `REPOSMX_CONFIG`, `REPOSMX_MOSTRAR_TEXTO`…) ya no
 > existen; las del núcleo (`REPOSMX_DATA_DIR`, `REPOSMX_INDEX_DIR`, `REPOSMX_CATALOGS_DIR`, `REPOSMX_REPOS_FILE`,
 > `REPOSMX_AUTHOR_OVERRIDES`; README) siguen: son de la biblioteca, no del demo.
+
+> **2026-12-03, tarde: el cascarón de las páginas y la prueba por HTTP (RAGKit).** `<head>`, la barra, el pie con el
+> aviso, la caja de la respuesta y su flujo (`/answer-stream`) son del kit (`html_page`, `navbar`, `page_footer`,
+> `answer_box`, `answer_stream`), con sus frases en `web/ui/es/strings/core.toml`; los guiones (`serve.sh`, `style.sh`,
+> `generator.sh`) salen de las plantillas del kit (`RAGKit.write_app_scripts`). El demo tiene por fin **una prueba por
+> HTTP**, `web/test.jl` (`julia +1.13 --project=web web/test.jl [http://127.0.0.1:8790/reposmx]`), sobre las
+> comprobaciones comunes del kit (`RAGKit.HTTPChecks`) más las suyas; no pide respuestas al modelo.
 
 ## Objetivo
 

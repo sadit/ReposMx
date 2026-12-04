@@ -81,7 +81,7 @@ function routes(app)
     route!(app, "GET", "/search", guarded(page_search, fail_html))
     route!(app, "GET", "/authors", guarded(page_authors, fail_html))
     route!(app, "GET", "/references", guarded(page_references, fail_html))
-    route!(app, "STREAM", "/answer-stream", answer_stream)
+    route!(app, "STREAM", "/answer-stream", stream_answer)
     static_routes(app)                           # RAGKit: ui/common at <mount>/static and the kit's at <mount>/static/kit
 end
 

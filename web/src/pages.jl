@@ -20,17 +20,6 @@ const TITLE = "ReposMx"
 # The project site (site/, on GitHub Pages): methodology and data. The demo links to the site; the site does not link to the demo.
 const SITE_URL = "https://sadit.github.io/ReposMx/"
 
-function esc(s::AbstractString)
-    io = IOBuffer()
-    for c in s
-        c == '&' ? print(io, "&amp;") : c == '<' ? print(io, "&lt;") : c == '>' ? print(io, "&gt;") :
-        c == '"' ? print(io, "&quot;") : c == '\'' ? print(io, "&#39;") : print(io, c)
-    end
-    String(take!(io))
-end
-
-thousands(n::Integer) = replace(string(n), r"(?<=\d)(?=(\d{3})+$)" => ",")
-safe_link(u) = startswith(u, "https://") || startswith(u, "http://")
 qs(ps...) = join(("$k=$(URIs.escapeuri(string(v)))" for (k, v) in ps if !isempty(string(v))), "&amp;")
 
 mode_help(m::Symbol) = m === :dense ? t("pages.mode_help.dense") : t("pages.mode_help.bm25")
@@ -48,7 +37,7 @@ in <head> as a JSON blob. The values with `{name}` are templates the JS fills in
 function js_strings()
     Dict(
         "locale" => t("pages.js.locale"),
-        "preparing" => t("pages.answer.preparing"),
+        "preparing" => t("core.answer.preparing"),
         "busy_wait" => t("pages.js.busy_wait"),
         "slow_default" => t("pages.js.slow_default"),
         "others_one" => t("pages.js.others_one"),
@@ -86,31 +75,17 @@ function color_dot(s, m; size="size-2.5")
     occursin(r"^#[0-9a-fA-F]{6}$", c) || return ""
     """<span aria-hidden="true" class="inline-block $size shrink-0 rounded-full" style="background:$c"></span>"""
 end
-meta_chip(s, m) = """<span class="inline-flex items-center gap-1.5 $CHIP_CLASS">$(color_dot(s, m; size="size-2"))$(esc(metadiscipline_name(s.store, m)))</span>"""
+meta_chip(s, m) = """<span class="inline-flex items-center gap-1.5 $CHIP_CLASS">$(color_dot(s, m; size="size-2"))$(html_escape(metadiscipline_name(s.store, m)))</span>"""
 
-function navbar(s, current::Symbol)
-    tab(key, text, path) = key == current ?
-        """<a href="$(s.prefix)$path" aria-current="page" class="rounded bg-on-bar/15 px-2 py-1 font-medium text-on-bar">$text</a>""" :
-        """<a href="$(s.prefix)$path" class="rounded px-2 py-1 text-on-bar/75 hover:text-on-bar">$text</a>"""
-    """
-    <nav aria-label="$(t("pages.nav.aria"))" class="bg-bar text-on-bar">
-      <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-4 py-2.5 text-sm">
-        <a href="$(s.prefix)/" class="mr-4 py-1 font-mono text-lg font-semibold tracking-tight text-on-bar">$TITLE</a>
-        $(tab(:documents, t("pages.nav.documents"), "/"))
-        $(tab(:authors, t("pages.nav.authors"), "/authors"))
-        $(tab(:references, t("pages.nav.references"), "/references"))
-        $(has_metadisciplines(s.store) ? tab(:map, t("pages.nav.map"), "/map") : "")
-        <a href="$SITE_URL" target="_blank" rel="noopener" class="rounded px-2 py-1 text-on-bar/75 hover:text-on-bar">$(t("pages.nav.how_made"))</a>
-        <label class="ml-auto inline-flex items-center gap-2 text-xs text-on-bar/75">
-          <span>$(t("pages.nav.theme"))</span>
-          $(theme_select())
-        </label>
-      </div>
-    </nav>
-    """
-end
-
-notice(msg) = """<p role="alert" class="rounded-lg border border-notice-line bg-notice px-4 py-3 text-sm text-on-notice">$(esc(msg))</p>"""
+"The top bar (RAGKit's `navbar`): the four tabs and the project site, in another browser tab."
+top_bar(s, current::Symbol) =
+    navbar(s.prefix, nav_tab(:home, TITLE, "/"),
+           [nav_tab(:documents, t("pages.nav.documents"), "/");
+            nav_tab(:authors, t("pages.nav.authors"), "/authors");
+            nav_tab(:references, t("pages.nav.references"), "/references");
+            has_metadisciplines(s.store) ? [nav_tab(:map, t("pages.nav.map"), "/map")] : NavTab[];
+            nav_link(t("pages.nav.how_made"), SITE_URL)];
+           current, width="max-w-5xl", aria=t("pages.nav.aria"), brand_class="mr-4 py-1 font-mono text-lg font-semibold tracking-tight text-on-bar")
 
 function repo_selector(s, repo::AbstractString)
     ops = join(("""<option value="$r"$(r == repo ? " selected" : "")>$r</option>""" for r in s.store.repos), "")
@@ -132,17 +107,17 @@ function metadiscipline_selector(s, meta::AbstractString)
     all_label = t("pages.meta.all")
     io = IOBuffer()
     print(io, """
-    <div x-data="{ q: '', open: false, chosen: '$(esc(replace(chosen, "'" => "\\'")))',
+    <div x-data="{ q: '', open: false, chosen: '$(html_escape(replace(chosen, "'" => "\\'")))',
                    matches(el) { const t = stripAccents(this.q.trim()); return !t || el.dataset.t.includes(t) } }" class="w-full">
       <button type="button" @click="open = !open; if (open) \$nextTick(() => \$refs.filterBox.focus())" :aria-expanded="open"
-              title="$(esc(t("pages.meta.title")))"
+              title="$(html_escape(t("pages.meta.title")))"
               class="inline-flex max-w-full items-center gap-2 rounded border border-line bg-surface px-2 py-1 text-left text-sm text-strong">
-        <span class="text-muted">$(t("pages.meta.label"))</span><span class="truncate" x-text="chosen || '$all_label'">$(isempty(chosen) ? all_label : esc(chosen))</span>
+        <span class="text-muted">$(t("pages.meta.label"))</span><span class="truncate" x-text="chosen || '$all_label'">$(isempty(chosen) ? all_label : html_escape(chosen))</span>
         <span aria-hidden="true" class="text-muted" x-text="open ? '▴' : '▾'">▾</span>
       </button>
       <a href="$(s.prefix)/map" class="ml-2 text-xs $LINK_CLASS">$(t("pages.meta.see_map"))</a>
       <div x-show="open" x-cloak class="mt-2 rounded-lg border border-line bg-surface p-2">
-        <input type="search" x-ref="filterBox" x-model="q" placeholder="$(esc(t("pages.meta.filter_placeholder")))" aria-label="$(esc(t("pages.meta.filter_aria")))"
+        <input type="search" x-ref="filterBox" x-model="q" placeholder="$(html_escape(t("pages.meta.filter_placeholder")))" aria-label="$(html_escape(t("pages.meta.filter_aria")))"
                class="w-full rounded border border-line bg-page px-2 py-1 text-sm text-strong placeholder:text-muted">
         <ul class="mt-2 max-h-72 space-y-0.5 overflow-y-auto text-sm">
           <li><label class="flex cursor-pointer items-baseline gap-2 rounded px-1 py-0.5 hover:bg-highlight">
@@ -153,12 +128,12 @@ function metadiscipline_selector(s, meta::AbstractString)
         name = string(g["name"])
         words = join(first(String.(g["words"]), 6), " · ")
         print(io, """
-          <li x-show="matches(\$el)" data-t="$(esc(strip_accents(join([name, string(get(g, "name_en", "")), join(String.(g["words"]), " ")], " "))))">
+          <li x-show="matches(\$el)" data-t="$(html_escape(strip_accents(join([name, string(get(g, "name_en", "")), join(String.(g["words"]), " ")], " "))))">
             <label class="flex cursor-pointer items-baseline gap-2 rounded px-1 py-0.5 hover:bg-highlight">
-              <input type="radio" name="meta" value="$(esc(string(g["key"])))" $(g["key"] == meta ? "checked" : "")
-                     @change="chosen = '$(esc(replace(name, "'" => "\\'")))'; open = false" class="accent-link">
-              <span><span class="inline-flex items-center gap-1.5 text-strong">$(color_dot(s, string(g["key"])))$(esc(name))</span>
-                <span class="block text-xs text-muted">$(thousands(Int(g["documents"]))) · $(esc(words))</span></span>
+              <input type="radio" name="meta" value="$(html_escape(string(g["key"])))" $(g["key"] == meta ? "checked" : "")
+                     @change="chosen = '$(html_escape(replace(name, "'" => "\\'")))'; open = false" class="accent-link">
+              <span><span class="inline-flex items-center gap-1.5 text-strong">$(color_dot(s, string(g["key"])))$(html_escape(name))</span>
+                <span class="block text-xs text-muted">$(thousands(Int(g["documents"]))) · $(html_escape(words))</span></span>
             </label>
           </li>
         """)
@@ -175,7 +150,7 @@ function metadiscipline_on_map(s, meta::AbstractString)
     has_metadisciplines(s.store) || return ""
     """
     <span class="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
-      <input type="hidden" name="meta" :value="meta" value="$(esc(meta))">
+      <input type="hidden" name="meta" :value="meta" value="$(html_escape(meta))">
       <span class="text-muted">$(t("pages.meta.label"))</span>
       <span x-show="meta" x-cloak class="inline-flex items-center gap-1.5 $CHIP_CLASS"><span aria-hidden="true" class="inline-block size-2.5 rounded-full" :style="'background:' + color"></span><span x-text="name"></span></span>
       <span x-show="!meta" class="text-strong">$(t("pages.meta.all"))</span>
@@ -196,16 +171,16 @@ function cti_selector(s, cti::Union{Nothing,Pair{String,String}})
     all_label = t("pages.cti.all")
     io = IOBuffer()
     print(io, """
-    <div x-data="{ q: '', open: false, chosen: '$(esc(prettify(chosen)))',
+    <div x-data="{ q: '', open: false, chosen: '$(html_escape(prettify(chosen)))',
                    matches(el) { const t = stripAccents(this.q.trim()); return !t || el.dataset.t.includes(t) } }" class="w-full">
       <button type="button" @click="open = !open; if (open) \$nextTick(() => \$refs.filterBox.focus())" :aria-expanded="open"
-              title="$(esc(t("pages.cti.title")))"
+              title="$(html_escape(t("pages.cti.title")))"
               class="inline-flex max-w-full items-center gap-2 rounded border border-line bg-surface px-2 py-1 text-left text-sm text-strong">
-        <span class="text-muted">$(t("pages.cti.label"))</span><span class="truncate" x-text="chosen || '$all_label'">$(isempty(chosen) ? all_label : esc(prettify(chosen)))</span>
+        <span class="text-muted">$(t("pages.cti.label"))</span><span class="truncate" x-text="chosen || '$all_label'">$(isempty(chosen) ? all_label : html_escape(prettify(chosen)))</span>
         <span aria-hidden="true" class="text-muted" x-text="open ? '▴' : '▾'">▾</span>
       </button>
       <div x-show="open" x-cloak class="mt-2 rounded-lg border border-line bg-surface p-2">
-        <input type="search" x-ref="filterBox" x-model="q" placeholder="$(esc(t("pages.cti.filter_placeholder")))" aria-label="$(esc(t("pages.cti.filter_aria")))"
+        <input type="search" x-ref="filterBox" x-model="q" placeholder="$(html_escape(t("pages.cti.filter_placeholder")))" aria-label="$(html_escape(t("pages.cti.filter_aria")))"
                class="w-full rounded border border-line bg-page px-2 py-1 text-sm text-strong placeholder:text-muted">
         <ul class="mt-2 max-h-72 space-y-0.5 overflow-y-auto text-sm">
           <li><label class="flex cursor-pointer items-baseline gap-2 rounded px-1 py-0.5 hover:bg-highlight">
@@ -215,12 +190,12 @@ function cti_selector(s, cti::Union{Nothing,Pair{String,String}})
     for d in s.store.disciplines
         path = join(filter(!isempty, [prettify(d.area), prettify(d.field)]), " › ")
         print(io, """
-          <li x-show="matches(\$el)" data-t="$(esc(strip_accents(join([d.area, d.field, d.name], " "))))">
+          <li x-show="matches(\$el)" data-t="$(html_escape(strip_accents(join([d.area, d.field, d.name], " "))))">
             <label class="flex cursor-pointer items-baseline gap-2 rounded px-1 py-0.5 hover:bg-highlight">
-              <input type="radio" name="cti" value="$(esc("disciplina:" * d.name))" $(d.name == chosen ? "checked" : "")
-                     @change="chosen = '$(esc(replace(prettify(d.name), "'" => "\\'")))'; open = false" class="accent-link">
-              <span><span class="text-strong">$(esc(prettify(d.name)))</span>
-                <span class="block text-xs text-muted">$(esc(path)) · $(thousands(d.items))</span></span>
+              <input type="radio" name="cti" value="$(html_escape("disciplina:" * d.name))" $(d.name == chosen ? "checked" : "")
+                     @change="chosen = '$(html_escape(replace(prettify(d.name), "'" => "\\'")))'; open = false" class="accent-link">
+              <span><span class="text-strong">$(html_escape(prettify(d.name)))</span>
+                <span class="block text-xs text-muted">$(html_escape(path)) · $(thousands(d.items))</span></span>
             </label>
           </li>
         """)
@@ -235,50 +210,20 @@ end
 
 function page(s, current::Symbol, title::AbstractString, body::AbstractString; heading::AbstractString="",
               scripts::Vector{String}=String[], width::String="max-w-3xl")
-    """
-    <!doctype html>
-    <html lang="$(ui_lang())" $(theme_attributes())>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <meta name="referrer" content="no-referrer">
-      <meta name="robots" content="noindex">
-      <title>$(isempty(title) ? "" : esc(first(title, 60)) * " · ")$TITLE</title>
-      $(theme_script())
-      $(ui_strings_script(js_strings()))
-      <link rel="stylesheet" href="$(static_url("style.css"))">
-      <script defer src="$(static_url("kit/theme.js"))"></script>
-      <script defer src="$(static_url("accents.js"))"></script>
-      <script defer src="$(static_url("kit/vendor/htmx.min.js"))"></script>
-      <script defer src="$(static_url("kit/answer.js"))"></script>
-      <script defer src="$(static_url("kit/vendor/alpine.min.js"))"></script>
-      $(join(("""<script defer src="$(static_url(x))"></script>""" for x in scripts), "\n  "))
-    </head>
-    <body class="min-h-screen bg-page text-ink antialiased">
-      $(navbar(s, current))
+    html_page(; title=first(title, 60), site=TITLE, strings=js_strings(), prefix=s.prefix, body_class="min-h-screen bg-page text-ink antialiased",
+              scripts=["accents.js", "kit/vendor/htmx.min.js", "kit/answer.js", "kit/vendor/alpine.min.js", scripts...],
+              body="""
+      $(top_bar(s, current))
       <div class="mx-auto $width px-4 py-8 sm:py-10">
         $heading
         $body
-        <footer class="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-          $(disclaimer("terms"))$(disclaimer("demo"))$(s.generator === nothing ? "" : disclaimer("generated") *
-              (is_local(s.generator) ? "" : disclaimer("external")))
-          $(has_usage_log() ? disclaimer("logged") : disclaimer("not_saved"))
-          $(t("pages.footer.data_before")) <a href="$SITE_URL" target="_blank" rel="noopener" class="$LINK_CLASS">$(t("pages.footer.site_link"))</a>.
-        </footer>
+        $(page_footer(s.generator; tail="""$(t("pages.footer.data_before")) <a href="$SITE_URL" target="_blank" rel="noopener" class="$LINK_CLASS">$(t("pages.footer.site_link"))</a>."""))
       </div>
-    </body>
-    </html>
-    """
+    """)
 end
-
-is_htmx(req::HTTP.Request) = HTTP.header(req.headers, "HX-Request", "") == "true"
-const HTML_HEADERS = ["Cache-Control" => "no-store", "Referrer-Policy" => "no-referrer", "X-Content-Type-Options" => "nosniff"]
-fail_html(msg, status) = Oxygen.html(notice(msg); status, headers=HTML_HEADERS)
 
 # ---------------------------------------------------------------------------------------------------------
 # Documents: a conversation
-
-slow_notice(g::Generator) = t("pages.slow.notice"; amount=g.concurrent == 1 ? t("pages.slow.one_answer") : t("pages.slow.n_answers"; n=g.concurrent))
 
 "The row where the question is typed; it is sent again with every step (question count, limit)."
 function question_box(s, steps::Int; oob::Bool=false, view::Symbol=:home, can_list::Bool=true)
@@ -286,7 +231,7 @@ function question_box(s, steps::Int; oob::Bool=false, view::Symbol=:home, can_li
     attr = oob ? " hx-swap-oob=\"true\"" : ""
     steps >= limit && return """
     <div id="question-box"$attr class="rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink">
-      $(t("pages.question.limit_reached"; n=limit)) <a href="$(home_path(s, view))" class="$LINK_CLASS">$(t("pages.start_new_conversation"))</a>
+      $(t("pages.question.limit_reached"; n=limit)) <a href="$(home_path(s, view))" class="$LINK_CLASS">$(t("core.page.start_new_conversation"))</a>
     </div>
     """
     hint = steps == 0 ? t("pages.question.placeholder_first") : t("pages.question.placeholder_next")
@@ -294,10 +239,10 @@ function question_box(s, steps::Int; oob::Bool=false, view::Symbol=:home, can_li
     <div id="question-box"$attr>
       <div class="flex gap-2">
         <label for="q" class="sr-only">$(t("pages.question.label"))</label>
-        <input id="q" name="q" type="search" required maxlength="$MAX_QUERY" autocomplete="off" placeholder="$(esc(hint))" class="$FIELD_CLASS">
+        <input id="q" name="q" type="search" required maxlength="$MAX_QUERY" autocomplete="off" placeholder="$(html_escape(hint))" class="$FIELD_CLASS">
         <button type="submit" :disabled="busy" class="$BUTTON_CLASS">$(steps == 0 ? t("pages.question.ask") : t("pages.question.follow"))</button>
         $(can_list ? """<button type="button" hx-get="$(s.prefix)/list" hx-include="closest form" hx-target="#list" hx-swap="innerHTML" hx-indicator="#waiting" hx-disabled-elt="this"
-                title="$(esc(t("pages.question.list_title"; max=MAX_DOCUMENT_LIST_SIZE)))"
+                title="$(html_escape(t("pages.question.list_title"; max=MAX_DOCUMENT_LIST_SIZE)))"
                 class="$SECONDARY_BUTTON_CLASS">$(t("pages.question.list"))</button>""" : "")
       </div>
       $(steps == 0 ? "" : """<p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -308,8 +253,6 @@ function question_box(s, steps::Int; oob::Bool=false, view::Symbol=:home, can_li
     </div>
     """
 end
-
-hidden_input(id, value; oob::Bool=false) = """<input type="hidden" id="$id" name="$id" value="$(esc(value))"$(oob ? " hx-swap-oob=\"true\"" : "")>"""
 
 function search_form(s, c::Union{Nothing,Conversation}, author::Union{Nothing,Author}; initial_meta::AbstractString="", view::Symbol=:alternative)
     steps = c === nothing ? Step[] : c.steps
@@ -332,7 +275,7 @@ function search_form(s, c::Union{Nothing,Conversation}, author::Union{Nothing,Au
     """)
     for m in modes(s.store)
         print(io, """
-            <label class="inline-flex cursor-pointer items-center gap-1.5" title="$(esc(mode_help(m)))">
+            <label class="inline-flex cursor-pointer items-center gap-1.5" title="$(html_escape(mode_help(m)))">
               <input type="radio" name="mode" value="$m" $(m == mode ? "checked" : "") class="accent-link">
               <span>$(mode_display_name(m))</span>
             </label>
@@ -356,8 +299,8 @@ function result_metadisciplines(s, r::Result, p::Step)
     isempty(ms) && return ""
     items = join(("""<span class="inline-flex flex-wrap items-baseline gap-x-2">
           $(meta_chip(s, m))
-          <a href="$(s.prefix)/search?$(qs("q" => p.query, "mode" => p.mode, "meta" => m))" class="$LINK_CLASS" title="$(esc(t("pages.card.search_here_title")))">$(t("pages.card.search_here"))</a>
-          <a href="$(s.prefix)/map?$(qs("m" => m))" class="$LINK_CLASS" title="$(esc(t("pages.card.neighbors_title")))">$(t("pages.card.neighbors"))</a>
+          <a href="$(s.prefix)/search?$(qs("q" => p.query, "mode" => p.mode, "meta" => m))" class="$LINK_CLASS" title="$(html_escape(t("pages.card.search_here_title")))">$(t("pages.card.search_here"))</a>
+          <a href="$(s.prefix)/map?$(qs("m" => m))" class="$LINK_CLASS" title="$(html_escape(t("pages.card.neighbors_title")))">$(t("pages.card.neighbors"))</a>
         </span>""" for m in ms), "\n")
     """<div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs"><span class="text-muted">$(t("pages.meta.label"))</span>$items</div>"""
 end
@@ -378,51 +321,21 @@ function result_card(s, r::Result, n::Int, num::Int, p::Step)
       <article id="p$(n)f$num" data-cite="$num" x-data="{ open: false }" class="scroll-mt-4 rounded-xl border border-line bg-surface p-4 shadow-sm target:ring-2 target:ring-link">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           <span class="font-mono">$num</span>
-          <span class="$CHIP_CLASS">$(esc(r.repo))</span>
-          <span>$(esc(section_name(r.section)))</span>
-          <span class="ml-auto font-mono tabular-nums">$(esc(join(measures, " · ")))</span>
+          <span class="$CHIP_CLASS">$(html_escape(r.repo))</span>
+          <span>$(html_escape(section_name(r.section)))</span>
+          <span class="ml-auto font-mono tabular-nums">$(html_escape(join(measures, " · ")))</span>
         </div>
-        <h3 class="mt-2 font-medium leading-snug text-strong">$(esc(isempty(r.title) ? r.document : r.title))</h3>
-        $(isempty(r.citation) ? "" : "<p class=\"mt-0.5 text-xs text-muted\">$(esc(r.citation))</p>")
-        $(isempty(body) ? "" : """<p class="$(long ? "line-clamp-4 " : "")mt-2 whitespace-pre-line text-sm leading-relaxed text-ink" $(long ? ":class=\"{ 'line-clamp-4': !open }\"" : "")>$(esc(body))</p>""")
+        <h3 class="mt-2 font-medium leading-snug text-strong">$(html_escape(isempty(r.title) ? r.document : r.title))</h3>
+        $(isempty(r.citation) ? "" : "<p class=\"mt-0.5 text-xs text-muted\">$(html_escape(r.citation))</p>")
+        $(isempty(body) ? "" : """<p class="$(long ? "line-clamp-4 " : "")mt-2 whitespace-pre-line text-sm leading-relaxed text-ink" $(long ? ":class=\"{ 'line-clamp-4': !open }\"" : "")>$(html_escape(body))</p>""")
         $note
         $(result_metadisciplines(s, r, p))
         <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           $(long ? "<button type=\"button\" @click=\"open = !open\" class=\"$LINK_CLASS\" x-text=\"open ? '$(t("pages.card.see_less"))' : '$(t("pages.card.see_more"))'\">$(t("pages.card.see_more"))</button>" : "")
-          $(safe_link(r.link) ? "<a href=\"$(esc(r.link))\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-link underline underline-offset-4 hover:text-accent\">$(t("pages.card.open_record"))</a>" : "")
+          $(safe_link(r.link) ? "<a href=\"$(html_escape(r.link))\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-link underline underline-offset-4 hover:text-accent\">$(t("pages.card.open_record"))</a>" : "")
         </div>
       </article>
     </li>
-    """
-end
-
-"""
-The box of the answer of step `n`. With `done` the text already comes in the page and answer.js only puts the links on
-the citations; without it, it opens the stream of `/answer-stream` and puts the text as it comes.
-"""
-function answer_box(s, conv::AbstractString, n::Int, base::Int, read::Int, done::Union{Nothing,Answer}; suggestions=String[])
-    what = read == 1 ? t("pages.answer.fragment_one"; n=base + 1) : t("pages.answer.fragments_range"; from=base + 1, to=base + read)
-    url = done === nothing ? "$(s.prefix)/answer-stream?conv=$conv&amp;step=$n" : ""
-    """
-    <section x-data="answer('$url', $(base + read))" data-slow="$(esc(slow_notice(s.generator)))" data-suggestions="$(esc(JSON.json(suggestions)))" class="mt-3 rounded-xl border border-link/30 bg-highlight p-4">
-      <h3 class="text-xs font-medium uppercase tracking-wide text-accent">$(t("pages.answer.title"))</h3>
-      $(done !== nothing ? "" : """<p x-show="state === 'waiting'" class="mt-2 text-sm text-muted" x-text="waitMessage">$(t("pages.answer.preparing"))</p>
-      <p x-show="state === 'reading'" x-cloak class="mt-2 text-sm text-muted">$(t("pages.answer.reading"; what=what, conversation=n > 1 ? t("pages.answer.and_conversation") : ""))</p>""")
-      <div data-text x-show="text" $(done === nothing ? "x-cloak " : "")x-html="html" class="mt-2 whitespace-pre-line text-sm leading-relaxed text-strong">$(done === nothing ? "" : esc(done.text))</div>
-      <p x-show="state === 'failed'" x-cloak class="mt-2 text-sm text-on-notice"><span x-text="notice"></span>
-        <button type="button" @click="retry()" class="ml-1 underline underline-offset-4">$(t("pages.answer.retry"))</button></p>
-      <div data-suggested x-show="suggestions.length" x-cloak class="mt-4">
-        <p class="text-xs font-medium uppercase tracking-wide text-muted">$(t("pages.answer.follow_up"))</p>
-        <ul class="mt-2 space-y-2">
-          <template x-for="q in suggestions" :key="q">
-            <li><button type="button" @click="ask(q)" x-text="q" class="rounded-lg border border-link/30 bg-surface px-3 py-2 text-left text-sm leading-snug text-link shadow-sm hover:border-link hover:text-accent"></button></li>
-          </template>
-        </ul>
-        <p class="mt-2 text-xs leading-relaxed text-muted">$(t("pages.answer.suggested_note"))</p>
-      </div>
-      $(done !== nothing ? "" : """<noscript><p class="mt-2 text-sm text-muted">$(t("pages.answer.noscript"))</p></noscript>""")
-      <p class="mt-3 text-xs leading-relaxed text-muted">$(t("pages.answer.generated_by"; name=esc(s.generator.name), what=what, and_previous=n > 1 ? t("pages.answer.and_previous") : "")) <span x-show="note" x-cloak x-text="note"></span></p>
-    </section>
     """
 end
 
@@ -436,9 +349,9 @@ function count_metadisciplines(s, rs::Vector{Result})
 end
 
 filters_in_words(s, meta, cti, repo) =
-    string(isempty(meta) ? "" : " · " * t("pages.filters.meta"; name=esc(metadiscipline_name(s.store, meta))),
-           cti === nothing ? "" : " · " * t("pages.filters.cti"; level=esc(lowercase(cti_level_name(first(cti)))), value=esc(prettify(last(cti)))),
-           isempty(repo) ? "" : " · " * t("pages.filters.repo"; repo=esc(repo)))
+    string(isempty(meta) ? "" : " · " * t("pages.filters.meta"; name=html_escape(metadiscipline_name(s.store, meta))),
+           cti === nothing ? "" : " · " * t("pages.filters.cti"; level=html_escape(lowercase(cti_level_name(first(cti)))), value=html_escape(prettify(last(cti)))),
+           isempty(repo) ? "" : " · " * t("pages.filters.repo"; repo=html_escape(repo)))
 
 """
 The fragments of step `n`, one block per collection (as in the other demos; RAG-Ambiental's PLAN.md 2.38, «Octava
@@ -447,10 +360,10 @@ cited by. Here there is one collection, so one block.
 """
 function result_groups(s, p::Step, n::Int, base::Int)
     join(("""
-        <section data-group="$(esc(k))" class="mt-3">
-          <h4 class="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-accent">$(esc(collection_display_name(k)))
+        <section data-group="$(html_escape(k))" class="mt-3">
+          <h4 class="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-accent">$(html_escape(collection_display_name(k)))
             <span class="text-xs font-normal text-muted">$(t("pages.step.group_count"; n=length(items)))</span></h4>
-          <p class="text-xs leading-relaxed text-muted">$(esc(collection_description(k)))</p>
+          <p class="text-xs leading-relaxed text-muted">$(html_escape(collection_description(k)))</p>
           <ol class="mt-2 space-y-3">
           $(join((result_card(s, x, n, base + i, p) for (i, x) in items), "\n"))
           </ol>
@@ -461,10 +374,10 @@ end
 function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, base::Int)
     io = IOBuffer()
     print(io, """
-    <section id="p$n" data-step data-metadisciplines="$(esc(count_metadisciplines(s, p.results)))" class="scroll-mt-4">
+    <section id="p$n" data-step data-metadisciplines="$(html_escape(count_metadisciplines(s, p.results)))" class="scroll-mt-4">
       <h2 class="flex items-baseline gap-3 border-b border-line pb-2">
         <span class="shrink-0 font-mono text-xs font-medium uppercase tracking-wide text-muted">$(t("pages.step.question")) $n</span>
-        <span class="text-lg font-medium leading-snug text-strong">$(esc(p.query))</span>
+        <span class="text-lg font-medium leading-snug text-strong">$(html_escape(p.query))</span>
       </h2>
     """)
     if isempty(p.results)
@@ -474,15 +387,15 @@ function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, bas
     if s.generator !== nothing
         read = length(p.results)                     # the model reads all of them (bounded by the reading_quota)
         if p.answer !== nothing
-            print(io, answer_box(s, conv, n, base, p.answer.read > 0 ? p.answer.read : read, p.answer;
+            print(io, answer_box(s.prefix, s.generator, conv, n, base, p.answer.read > 0 ? p.answer.read : read, p.answer;
                                  suggestions=last_one && n < s.conversations.max_steps ? p.answer.suggestions : String[]))
         elseif last_one
-            print(io, answer_box(s, conv, n, base, read, nothing))
+            print(io, answer_box(s.prefix, s.generator, conv, n, base, read, nothing))
         else
             print(io, """<p class="mt-3 text-sm text-muted">$(t("pages.step.no_answer"))</p>\n""")
         end
     end
-    where_ = p.author !== nothing ? " · " * t("pages.step.in_author_output"; name=esc(p.author.name)) : filters_in_words(s, p.meta, p.cti, p.repo)
+    where_ = p.author !== nothing ? " · " * t("pages.step.in_author_output"; name=html_escape(p.author.name)) : filters_in_words(s, p.meta, p.cti, p.repo)
     timings = String[]
     haskey(p.ms, "encode") && push!(timings, t("pages.timing.encode"; ms=round(Int, p.ms["encode"])))
     haskey(p.ms, "search") && push!(timings, t("pages.timing.search"; ms=round(Int, p.ms["search"])))
@@ -490,7 +403,7 @@ function step_html(s, conv::AbstractString, n::Int, p::Step; last_one::Bool, bas
       <details data-sources $(last_one ? "open" : "") class="group mt-3">
         <summary class="cursor-pointer text-sm text-muted hover:text-accent">
           <span class="font-medium text-accent">$(t("pages.step.sources"; n=n))</span>
-          <span class="text-xs"> · $(length(p.results)) · $(esc(lowercase(mode_display_name(p.mode))))$where_$(isempty(timings) ? "" : " · " * join(timings, ", "))</span>
+          <span class="text-xs"> · $(length(p.results)) · $(html_escape(lowercase(mode_display_name(p.mode))))$where_$(isempty(timings) ? "" : " · " * join(timings, ", "))</span>
         </summary>
         $(result_groups(s, p, n, base))
       </details>
@@ -503,7 +416,7 @@ function documents_heading(s, author::Union{Nothing,Author}; view::Symbol=:alter
     st = s.store
     total = st.documents > 0 ? " " * t("pages.heading.total"; n=thousands(st.documents), repos=length(st.repos)) : " " * t("pages.heading.total_unknown"; repos=length(st.repos))
     production = author === nothing ? "" : """
-      <p class="mt-3 rounded-lg border border-link/30 bg-highlight px-4 py-2 text-sm text-ink">$(t_html("pages.heading.author_scope"; name="""<span class="font-medium text-accent">$(esc(author.name))</span>""",
+      <p class="mt-3 rounded-lg border border-link/30 bg-highlight px-4 py-2 text-sm text-ink">$(t_html("pages.heading.author_scope"; name="""<span class="font-medium text-accent">$(html_escape(author.name))</span>""",
         count=t(length(author.documents) == 1 ? "pages.heading.document_one" : "pages.heading.document_many"; n=thousands(length(author.documents)))))
         <a href="$(s.prefix)/alternative" class="ml-1 $LINK_CLASS">$(t("pages.heading.search_all"))</a></p>"""
     """
@@ -574,17 +487,17 @@ function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""
         return page(s, :documents, title, body)
     end
     map_html = """
-      <aside id="selector-map" data-prefix="$(s.prefix)" data-meta="$(esc(m))" aria-label="$(t("pages.selector.aria"))"
+      <aside id="selector-map" data-prefix="$(s.prefix)" data-meta="$(html_escape(m))" aria-label="$(t("pages.selector.aria"))"
              class="order-1 w-full shrink-0 transition-[width] duration-300 lg:sticky lg:top-4 lg:order-2"
              :class="large ? '$width_l' : '$width_s'">
         <div class="flex items-center gap-3">
-          <input type="search" id="selector-filter" placeholder="$(esc(t("pages.selector.filter_placeholder")))" aria-label="$(esc(t("pages.selector.filter_aria")))"
+          <input type="search" id="selector-filter" placeholder="$(html_escape(t("pages.selector.filter_placeholder")))" aria-label="$(html_escape(t("pages.selector.filter_aria")))"
                  class="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-strong placeholder:text-muted focus:border-link focus:outline-none focus:ring-2 focus:ring-link/30">
           <button type="button" @click="large = !large" class="shrink-0 text-sm $LINK_CLASS" x-text="large ? '$(t("pages.selector.smaller"))' : '$(t("pages.selector.larger"))'">$(large ? t("pages.selector.smaller") : t("pages.selector.larger"))</button>
         </div>
         <div class="relative mt-2">
           <canvas id="selector-canvas" class="w-full rounded-xl border border-line bg-surface" :class="large ? '$height_l' : '$height_s'"
-                  aria-label="$(esc(t("pages.selector.canvas_aria")))"></canvas>
+                  aria-label="$(html_escape(t("pages.selector.canvas_aria")))"></canvas>
           <div id="selector-tooltip" class="pointer-events-none absolute hidden max-w-xs rounded bg-bar px-2 py-1 text-xs leading-snug text-on-bar"></div>
         </div>
         <p id="selector-legend" class="mt-1 hidden text-xs leading-relaxed text-ink"></p>
@@ -593,7 +506,7 @@ function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""
           <a href="$(SITE_URL)metodo.html#meta-disciplinas" target="_blank" rel="noopener" class="$LINK_CLASS">$(t("pages.selector.how_made"))</a>.</p>
       </aside>"""
     body = """
-    <div x-data="$(esc(data))" @meta-chosen.window="choose(\$event.detail)" @map-smaller.window="large = false"
+    <div x-data="$(html_escape(data))" @meta-chosen.window="choose(\$event.detail)" @map-smaller.window="large = false"
          class="flex flex-col gap-6 lg:flex-row lg:items-start">
       <div class="order-2 min-w-0 flex-1 lg:order-1">
         $(documents_heading(s, nothing; view=:home))
@@ -645,18 +558,18 @@ function list_html(s, rs::Vector{Result}, order::AbstractString, filters::Abstra
     isempty(rs) && return notice(t("pages.list.empty"))
     io = IOBuffer()
     print(io, """
-    <section aria-label="$(esc(t("pages.list.aria")))" data-metadisciplines="$(esc(count_metadisciplines(s, rs)))" class="rounded-xl border border-line bg-surface p-4 shadow-sm">
+    <section aria-label="$(html_escape(t("pages.list.aria")))" data-metadisciplines="$(html_escape(count_metadisciplines(s, rs)))" class="rounded-xl border border-line bg-surface p-4 shadow-sm">
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-2">
         <h2 class="font-medium text-accent">$(t("pages.list.title"; n=length(rs)))</h2>
-        <span class="text-xs text-muted">$(esc(order))$filters</span>
+        <span class="text-xs text-muted">$(html_escape(order))$filters</span>
         <button type="button" onclick="this.closest('#list').innerHTML = ''" class="ml-auto text-xs $LINK_CLASS">$(t("pages.list.close"))</button>
       </div>
       <p class="mt-2 text-xs text-muted">$(t("pages.list.note"; max=MAX_DOCUMENT_LIST_SIZE))</p>
       <ol class="mt-2 divide-y divide-line">
     """)
     for (i, r) in enumerate(rs)
-        title = esc(isempty(r.title) ? r.document : r.title)
-        link = safe_link(r.link) ? """<a href="$(esc(r.link))" target="_blank" rel="noopener noreferrer" class="font-medium text-strong hover:text-accent hover:underline">$title</a>""" :
+        title = html_escape(isempty(r.title) ? r.document : r.title)
+        link = safe_link(r.link) ? """<a href="$(html_escape(r.link))" target="_blank" rel="noopener noreferrer" class="font-medium text-strong hover:text-accent hover:underline">$title</a>""" :
             """<span class="font-medium text-strong">$title</span>"""
         chips = join((meta_chip(s, m) for m in get(s.store.doc_metas, r.document, String[])), " ")
         print(io, """
@@ -664,7 +577,7 @@ function list_html(s, rs::Vector{Result}, order::AbstractString, filters::Abstra
           <span class="w-7 shrink-0 pt-0.5 text-right font-mono text-xs text-muted">$i</span>
           <div class="min-w-0">
             <p class="leading-snug">$link</p>
-            <p class="mt-0.5 text-xs text-muted">$(esc(r.repo))$(isempty(r.citation) ? "" : " · " * esc(r.citation))</p>
+            <p class="mt-0.5 text-xs text-muted">$(html_escape(r.repo))$(isempty(r.citation) ? "" : " · " * html_escape(r.citation))</p>
             $(isempty(chips) ? "" : """<p class="mt-1 flex flex-wrap gap-1 text-xs">$chips</p>""")
           </div>
         </li>
@@ -673,8 +586,6 @@ function list_html(s, rs::Vector{Result}, order::AbstractString, filters::Abstra
     print(io, "  </ol>\n</section>\n")
     String(take!(io))
 end
-
-no_conversation_notice(s) = """<p role="alert" class="rounded-lg border border-notice-line bg-notice px-4 py-3 text-sm text-on-notice">$(esc(t("pages.no_conversation"))) <a href="$(s.prefix)/" class="underline underline-offset-4">$(t("pages.start_new_conversation"))</a></p>"""
 
 """
 Documents in the `view` (:home or :alternative): the cover page, a live conversation (`?conv=`) or, only in the
@@ -686,7 +597,7 @@ function documents_page(req::HTTP.Request, view::Symbol)
     c, notice_, status = nothing, "", 200
     if haskey(d, "conv")
         c = live_conversation(s.conversations, d["conv"])
-        c === nothing && (notice_ = no_conversation_notice(s))
+        c === nothing && (notice_ = no_conversation_notice(s.prefix))
     end
     au = c !== nothing && !isempty(c.steps) ? last(c.steps).author : nothing
     if au === nothing && !isempty(get(d, "author", ""))
@@ -727,7 +638,7 @@ function page_search(req::HTTP.Request)
         elseif e isa StepLimit
             msg, status = notice(t("pages.notice.step_limit"; n=e.max)), 409
         elseif e isa NoConversation
-            msg, status = no_conversation_notice(s), 404
+            msg, status = no_conversation_notice(s.prefix), 404
         else
             rethrow()
         end
@@ -745,7 +656,7 @@ function list_form(s, route, q, repo, example, button)
     <form action="$(s.prefix)$route" method="get" class="space-y-3">
       <div class="flex gap-2">
         <label for="q" class="sr-only">$(t("pages.list_form.label"))</label>
-        <input id="q" name="q" type="search" required maxlength="$MAX_QUERY" autocomplete="off" value="$(esc(q))" placeholder="$(esc(example))" class="$FIELD_CLASS">
+        <input id="q" name="q" type="search" required maxlength="$MAX_QUERY" autocomplete="off" value="$(html_escape(q))" placeholder="$(html_escape(example))" class="$FIELD_CLASS">
         <button type="submit" class="$BUTTON_CLASS">$button</button>
       </div>
       <div class="text-sm">$(repo_selector(s, repo))</div>
@@ -761,7 +672,7 @@ function list_params(req, s)
     first(q, MAX_QUERY), repo
 end
 
-chips(xs; n=8) = join(("""<span class="$CHIP_CLASS">$(esc(string(x)))</span>""" for x in first(xs, n)), " ")
+chips(xs; n=8) = join(("""<span class="$CHIP_CLASS">$(html_escape(string(x)))</span>""" for x in first(xs, n)), " ")
 
 function page_authors(req::HTTP.Request)
     s = service()
@@ -778,13 +689,13 @@ function page_authors(req::HTTP.Request)
             print(io, """
             <li class="rounded-xl border border-line bg-surface p-4 shadow-sm">
               <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h3 class="font-medium text-strong">$(esc(string(dget(a, "author.name"))))</h3>
-                <span class="text-xs text-muted">$(thousands(n)) $(t(n == 1 ? "pages.authors.document_one" : "pages.authors.document_many")) · $(esc(string(dget(a, "author.role", ""))))</span>
+                <h3 class="font-medium text-strong">$(html_escape(string(dget(a, "author.name"))))</h3>
+                <span class="text-xs text-muted">$(thousands(n)) $(t(n == 1 ? "pages.authors.document_one" : "pages.authors.document_many")) · $(html_escape(string(dget(a, "author.role", ""))))</span>
                 <span class="ml-auto font-mono text-xs text-muted">BM25 $(round(dget(a, "author.score"); digits=1))</span>
               </div>
               <p class="mt-2 flex flex-wrap gap-1 text-xs">$(chips(dget(a, "author.repos")))</p>
-              $(isempty(dget(a, "author.keywords")) ? "" : """<p class="mt-2 text-xs leading-relaxed text-ink"><span class="text-muted">$(t("pages.authors.topics"))</span> $(esc(join(first(dget(a, "author.keywords"), 10), " · ")))</p>""")
-              $(isempty(dget(a, "author.coauthors")) ? "" : """<p class="mt-1 text-xs leading-relaxed text-ink"><span class="text-muted">$(t("pages.authors.coauthors"))</span> $(esc(join(first(dget(a, "author.coauthors"), 8), " · ")))</p>""")
+              $(isempty(dget(a, "author.keywords")) ? "" : """<p class="mt-2 text-xs leading-relaxed text-ink"><span class="text-muted">$(t("pages.authors.topics"))</span> $(html_escape(join(first(dget(a, "author.keywords"), 10), " · ")))</p>""")
+              $(isempty(dget(a, "author.coauthors")) ? "" : """<p class="mt-1 text-xs leading-relaxed text-ink"><span class="text-muted">$(t("pages.authors.coauthors"))</span> $(html_escape(join(first(dget(a, "author.coauthors"), 8), " · ")))</p>""")
               <p class="mt-3 text-sm"><a href="$(s.prefix)/alternative?$(qs("author" => dget(a, "author.id")))" class="$LINK_CLASS">$(t("pages.authors.search_output"))</a></p>
             </li>
             """)
@@ -814,14 +725,14 @@ function page_references(req::HTTP.Request)
             print(io, """
             <li class="rounded-xl border border-line bg-surface p-4 shadow-sm">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                <span class="$CHIP_CLASS">$(esc(first(split(d.document, ':'))))</span>
+                <span class="$CHIP_CLASS">$(html_escape(first(split(d.document, ':'))))</span>
                 <span>$(t("pages.references.count"; n=thousands(d.total)))</span>
                 <span class="ml-auto font-mono">BM25 $(round(d.bm25; digits=1))</span>
               </div>
-              <h3 class="mt-2 font-medium leading-snug text-strong">$(esc(isempty(d.title) ? d.document : d.title))</h3>
-              $(isempty(d.citation) ? "" : "<p class=\"mt-0.5 text-xs text-muted\">$(esc(d.citation))</p>")
-              $(isempty(d.matching) ? "" : """<ul class="mt-3 space-y-1.5 border-l-2 border-link/30 pl-3 text-sm leading-snug text-ink">$(join(("<li>$(esc(first(r, 400)))</li>" for r in d.matching), ""))</ul>""")
-              $(safe_link(d.link) ? """<p class="mt-3 text-sm"><a href="$(esc(d.link))" target="_blank" rel="noopener noreferrer" class="text-link underline underline-offset-4 hover:text-accent">$(t("pages.card.open_record"))</a></p>""" : "")
+              <h3 class="mt-2 font-medium leading-snug text-strong">$(html_escape(isempty(d.title) ? d.document : d.title))</h3>
+              $(isempty(d.citation) ? "" : "<p class=\"mt-0.5 text-xs text-muted\">$(html_escape(d.citation))</p>")
+              $(isempty(d.matching) ? "" : """<ul class="mt-3 space-y-1.5 border-l-2 border-link/30 pl-3 text-sm leading-snug text-ink">$(join(("<li>$(html_escape(first(r, 400)))</li>" for r in d.matching), ""))</ul>""")
+              $(safe_link(d.link) ? """<p class="mt-3 text-sm"><a href="$(html_escape(d.link))" target="_blank" rel="noopener noreferrer" class="text-link underline underline-offset-4 hover:text-accent">$(t("pages.card.open_record"))</a></p>""" : "")
             </li>
             """)
         end
@@ -852,9 +763,9 @@ function page_map(req::HTTP.Request)
     body = """
     <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6" data-prefix="$(s.prefix)" id="map-root">
       <div class="relative">
-        <input type="search" id="map-filter" placeholder="$(esc(t("pages.selector.filter_placeholder")))" aria-label="$(esc(t("pages.selector.filter_aria")))"
+        <input type="search" id="map-filter" placeholder="$(html_escape(t("pages.selector.filter_placeholder")))" aria-label="$(html_escape(t("pages.selector.filter_aria")))"
                class="mb-2 $FIELD_CLASS">
-        <canvas id="map" class="h-[70vh] w-full rounded-xl border border-line bg-surface" aria-label="$(esc(t("pages.map.canvas_aria")))"></canvas>
+        <canvas id="map" class="h-[70vh] w-full rounded-xl border border-line bg-surface" aria-label="$(html_escape(t("pages.map.canvas_aria")))"></canvas>
         <p id="map-tooltip" class="pointer-events-none absolute hidden rounded bg-bar px-2 py-1 text-xs text-on-bar"></p>
       </div>
       <aside id="map-panel" class="mt-4 rounded-xl border border-line bg-surface p-4 text-sm lg:mt-0">
@@ -866,70 +777,6 @@ function page_map(req::HTTP.Request)
     Oxygen.html(page(s, :map, t("pages.map.title"), body; heading, scripts=["kit/vendor/d3.min.js", "kit/graph.js", "map.js"], width="max-w-6xl"); headers=HTML_HEADERS)
 end
 
-# ---------------------------------------------------------------------------------------------------------
-# The stream of the written answer of a step (server-sent events), that of AmbientalWeb:
-#   wait, reading, busy, text, done {note, cited, suggestions}, fail; the lines that start with ":" are heartbeats.
-# (Until the translation these were espera, leyendo, saturado, texto, fin and falla.)
-
-sse_event(name, data) = string("event: ", name, "\ndata: ", JSON.json(data), "\n\n")
-
-# The generator reports its state with a symbol; the page names the event (answer.js listens to these names).
-const SSE_STATE_EVENTS = Dict(:waiting => "wait", :reading => "reading", :saturated => "busy")
-
-function answer_stream(stream::HTTP.Stream)
-    s = service()
-    HTTP.setheader(stream, "Content-Type" => "text/event-stream; charset=utf-8")
-    HTTP.setheader(stream, "Cache-Control" => "no-store")
-    HTTP.setheader(stream, "X-Accel-Buffering" => "no")
-    HTTP.startwrite(stream)
-    function send(text)
-        try
-            write(stream, text)
-        catch
-            throw(ClientGone())
-        end
-        nothing
-    end
-    t0 = time()
-    try
-        g = s.generator
-        d = Dict(query_pairs(stream.message))
-        c = g === nothing ? nothing : live_conversation(s.conversations, get(d, "conv", ""))
-        n = something(tryparse(Int, get(d, "step", "")), 0)
-        if c === nothing || !(1 <= n <= length(c.steps)) || isempty(c.steps[n].results)
-            send(sse_event("fail", t("pages.stream.gone")))
-        elseif c.steps[n].answer !== nothing                  # it was already written (the page was reloaded)
-            send(sse_event("text", c.steps[n].answer.text))
-            send(sse_event("done", Dict("note" => "", "cited" => c.steps[n].answer.cited,
-                                        "suggestions" => n < s.conversations.max_steps ? c.steps[n].answer.suggestions : String[])))
-        else
-            # with the conversation's profile and history; if another question no longer fits, none is proposed (RAGKit, answer_step!)
-            r = answer_step!(s.conversations, c, n, g, fragment_hook; collection=collection_hook,
-                             on_chunk=x -> send(sse_event("text", x)),
-                             on_state=(e, k) -> send(e === :heartbeat ? ": heartbeat\n\n" : sse_event(get(SSE_STATE_EVENTS, e, String(e)), k)))
-            log_line(r, time() - t0, n)
-            log_answer(c, n, r, time() - t0)
-            send(sse_event("done", Dict("note" => r.cached ? "" : t("pages.stream.written_in"; s=round(Int, time() - t0)),
-                                        "cited" => r.cited, "suggestions" => r.suggestions)))
-        end
-    catch e
-        d = Dict(query_pairs(stream.message))
-        log_event("no_answer", Dict{String,Any}("conv" => get(d, "conv", ""), "step" => something(tryparse(Int, get(d, "step", "")), 0),
-                  "reason" => e isa ClientGone ? "visitor left" : e isa GeneratorBusy ? "queue was full" :
-                              e isa GeneratorError ? "model failed: " * first(e.msg, 200) : "internal error", "seconds" => round(time() - t0; digits=1)))
-        if e isa ClientGone
-            log_line("answer cancelled: the visitor left after ", round(Int, time() - t0), " s")
-        else
-            e isa GeneratorBusy && log_line("answer rejected: the queue is full (", s.generator.max_queue, ")")
-            msg = e isa GeneratorBusy ? t("pages.stream.busy"; slow=slow_notice(s.generator)) : t("pages.stream.unavailable")
-            (e isa GeneratorBusy || e isa GeneratorError) || @error "error while writing the answer" exception = (e, catch_backtrace())
-            e isa GeneratorError && @warn "generator" reason = e.msg
-            try
-                send(sse_event("fail", msg))
-            catch
-            end
-        end
-    end
-    flush(stdout)
-    HTTP.Response(200)        # no body: Oxygen would write "null" at the end of the stream if `nothing` is returned
-end
+"The stream of the written answer of a step (RAGKit's `answer_stream`), with this demo's fragments and collection."
+stream_answer(stream::HTTP.Stream) =
+    (s = service(); answer_stream(stream, s.conversations, s.generator; fragment=fragment_hook, collection=collection_hook))
