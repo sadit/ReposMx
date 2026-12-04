@@ -668,7 +668,7 @@ version = "2.11.3"
 
 [[deps.RAGKit]]
 deps = ["Dates", "HTTP", "JSON", "Logging", "Oxygen", "RocksFS", "SHA", "Sockets", "TOML"]
-git-tree-sha1 = "a00b2dcb0614bc8a48c55630cce10205b6f00305"
+git-tree-sha1 = "0f5bf732d358dca2f74678d89ebbffe6eef14530"
 repo-rev = "main"
 repo-url = "git@github.com:sadit/RAGKit.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"
@@ -745,7 +745,6 @@ git-tree-sha1 = "c3dd51ebe6eea809a87434f8097e147094fe4879"
 registries = "General"
 uuid = "929051ad-fb88-5b66-b23d-0e6143a08ed8"
 version = "11.1.2+0"
-
 
 [[deps.RocksFS]]
 deps = ["RocksDB"]
