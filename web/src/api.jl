@@ -54,7 +54,7 @@ function parse_request(req::HTTP.Request, s; no_query::Bool=false)
         if key == "q"
             q = String(strip(v))
         elseif key == "profile"
-            profile = factory_profile(strip(v))
+            profile = visitor_profile(strip(v))            # a registered user's copy (RAGKit), else the factory one
             profile === nothing && throw(RequestError(t("api.profile_must_be"; list=join((x.key for x in profiles()), ", "))))
         elseif key == "retrieval"
             retrieval = String(strip(v))
@@ -83,7 +83,7 @@ function parse_request(req::HTTP.Request, s; no_query::Bool=false)
     length(q) > MAX_QUERY && throw(RequestError(t("api.query_too_long"; max=MAX_QUERY)))
     (isempty(repo) || repo in s.store.repos) || throw(RequestError(t("api.unknown_repo"; repo)))
     length(author) > 200 && throw(RequestError(t("api.invalid_author")))
-    SearchRequest(q, something(profile, default_profile()), profile !== nothing, mode, repo, cti, meta, author, reading, pd, retrieval, conv,
+    SearchRequest(q, something(profile, preferred_profile()), profile !== nothing, mode, repo, cti, meta, author, reading, pd, retrieval, conv,
                   client_of(req))
 end
 
@@ -306,7 +306,7 @@ api_collections(req::HTTP.Request) = (s = service(); Oxygen.json(Dict(
     "repos" => s.store.repos,
     "cti" => Dict(n => [Dict("value" => x.name, "documents" => x.items) for x in v] for (n, v) in s.store.cti),
     "generator" => s.generator === nothing ? nothing : s.generator.name, "max_steps" => questions_allowed(s.conversations),
-    "profiles" => [profile_dict(p) for p in profiles()])))
+    "profiles" => [profile_dict(p) for p in visitor_profiles()])))
 
 "The graph of the metadisciplines: `nodes` (id, name, name_en, description, color, size (its documents), words, position) and `links` (source, target, similarity, shared, jaccard), with the code's names (project.jl maps the file's)."
 function api_metadisciplines(req::HTTP.Request)
