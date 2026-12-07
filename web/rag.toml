@@ -173,12 +173,23 @@ reading_quota = 6                        # the same as a guest's for now
 [users.guests]
 # All the guests together, per day: enough for the demo to circulate among colleagues.
 new_per_day = 30
-daily_credits = 0                        # 0 = not set yet: credits have no tariff yet; questions and tokens are counted
-per_guest_daily_credits = 0
+daily_credits = 300                      # all the guests together, per day (30 new guests × 10)
+per_guest_daily_credits = 10              # each guest, per day (about 10 answers)
 
 [users.shares]
 # A shared link reads a snapshot of the session; it cannot write.
 ttl_days = 7
+
+[credits]
+# The rate of the credits (RAGKit; RAG-Ambiental's PLAN.md 2.38, fourteenth round): it seeds the accounts tree the first
+# time (/system/rates/), which is the source after that (a new version through the admin API). A credit is about one
+# typical answered question (the usage logs' medians, 2026-12-06: some 3,500 tokens read and 270 written).
+token_in = 0.2                           # per thousand tokens the model reads
+token_out = 0.8                          # per thousand tokens it writes
+search = 0.05                            # per million fragments the search goes over
+encode = 0.01                            # per fragment of a user's file encoded
+storage = 0.01                           # per MB kept a day (conversations, files)
+overhead = 0.05                          # failures and retries, spread over everyone
 
 # ---------------------------------------------------------------------------------------------------------------
 # The disclaimer at the foot of every page, per UI language (the one [project] lang picks): what this demo is and is

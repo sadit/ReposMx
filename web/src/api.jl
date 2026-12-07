@@ -139,6 +139,7 @@ function new_step!(s, p::SearchRequest)
     r = run_search(s, p, profile)
     stamp!(tr, "searched")
     record_allotment!(tr, r.allotment, length(r.results))          # the reading, its split and its overflow, in the step's cost
+    record_scanned!(tr, s.store.units)                             # what the search went over: what it is charged for (RAGKit)
     c === nothing && (c = new_conversation!(cs, nothing, profile))
     n = add_step!(cs, c, Step(r, profile, tr), profile)
     log_event("question", merge!(log_search(p, profile, r; conv=c.id, step=n), trace_log(c.steps[n])))
