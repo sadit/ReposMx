@@ -181,15 +181,25 @@ per_guest_daily_credits = 10              # each guest, per day (about 10 answer
 ttl_days = 7
 
 [credits]
-# The rate of the credits (RAGKit; RAG-Ambiental's PLAN.md 2.38, fourteenth round): it seeds the accounts tree the first
-# time (/system/rates/), which is the source after that (a new version through the admin API). A credit is about one
-# typical answered question (the usage logs' medians, 2026-12-06: some 3,500 tokens read and 270 written).
-token_in = 0.2                           # per thousand tokens the model reads
+# The rate of the credits (RAGKit; RAG-Ambiental's PLAN.md 2.38, fourteenth and sixteenth rounds). At startup it becomes
+# the rate in force of the accounts tree (/system/rates/, a new version) when it changed; a change through the admin API
+# stays until this changes. A credit is about one typical answered question (the usage logs' medians, 2026-12-06: some
+# 3,500 tokens read and 270 written).
+token_in = 0.2                           # per thousand tokens the model reads (its API)
 token_out = 0.8                          # per thousand tokens it writes
-search = 0.05                            # per million fragments the search goes over
-encode = 0.01                            # per fragment of a user's file encoded
+core_second = 0.01                       # per second of a processor core: the price of processing (user, 2026-12-07)
 storage = 0.01                           # per MB kept a day (conversations, files)
 overhead = 0.05                          # failures and retries, spread over everyone
+
+# Processing is charged by its process cost, not by its time: the seconds of a core of a reference CPU that each
+# operation takes, the same on whatever hardware it runs (a GPU saves time but costs more; what it saves pays for it).
+# Reference: geoint0 (2 Xeon Silver 4216), Ollama 0.40.18 with 4 threads, 2026-12-07 (PROCESO.md).
+[credits.core_seconds]
+search = 0.17                            # scanning a million fragments (exhaustive search, one core)
+
+[credits.core_seconds.encode]            # encoding a thousand tokens, per encoder model (one without it does not start)
+"qwen3-embedding:0.6b-fp16" = 27
+"qwen3-embedding:4b-fp16" = 180
 
 # ---------------------------------------------------------------------------------------------------------------
 # The disclaimer at the foot of every page, per UI language (the one [project] lang picks): what this demo is and is

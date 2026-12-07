@@ -785,7 +785,7 @@ version = "2.11.3"
 
 [[deps.RAGKit]]
 deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksFS", "SHA", "Sockets", "TOML", "pandoc_jll"]
-git-tree-sha1 = "65172bec41eeef3b9d513cbdbd8459f861d8fc92"
+git-tree-sha1 = "402c0079863346ba166546c938aa14ca41fb5046"
 repo-rev = "main"
 repo-url = "git@github.com:sadit/RAGKit.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"
