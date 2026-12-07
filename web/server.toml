@@ -15,6 +15,7 @@ secrets = "../data/web/secrets.toml"     # [generators.remote] key
 
 [encoder]
 url = "http://127.0.0.1:11434"           # Ollama; the model and its instruction are rag.toml's [encoder]
+threads = 16                             # Ollama encodes with 16 threads, not one per core (32): 13% slower, 45% less CPU (PROCESO 2026-12-07)
 
 [generators]
 default = "remote"                       # the generator of the systems whose rag.toml picks none; "" serves only the search
