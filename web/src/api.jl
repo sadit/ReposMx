@@ -29,6 +29,7 @@ struct SearchRequest
     per_document::Union{Nothing,Int}
     retrieval::Union{Nothing,String}
     conv::String            # the conversation being followed ("" = a new one)
+    share::String           # or the shared conversation to start from (RAGKit's shares)
     client::String          # "browser" or "other": for the usage log, without keeping who it is
 end
 
@@ -46,7 +47,7 @@ per_collection in the factory one; what is read is never more than the guest's `
 admits an empty `q` (for listing). A parameter that no longer exists (`k`) is an error.
 """
 function parse_request(req::HTTP.Request, s; no_query::Bool=false)
-    q, repo, author, reading, pd, conv = "", "", "", nothing, nothing, ""
+    q, repo, author, reading, pd, conv, share = "", "", "", nothing, nothing, "", ""
     cti, meta, profile, retrieval = nothing, "", nothing, nothing
     mode = first(modes(s.store))
     for (key, v) in query_pairs(req)
@@ -77,14 +78,17 @@ function parse_request(req::HTTP.Request, s; no_query::Bool=false)
             pd = int_param(v, "per_document", 0:PROFILE_MAX_READING)
         elseif key == "conv"
             conv = String(strip(v))
+        elseif key == "share"
+            share = String(strip(v))
         end
     end
     isempty(q) && !no_query && throw(RequestError(t("api.missing_query")))
     length(q) > MAX_QUERY && throw(RequestError(t("api.query_too_long"; max=MAX_QUERY)))
     (isempty(repo) || repo in s.store.repos) || throw(RequestError(t("api.unknown_repo"; repo)))
     length(author) > 200 && throw(RequestError(t("api.invalid_author")))
+    (isempty(share) || occursin(SHARE_ID, share)) || throw(RequestError(t("core.share.gone")))
     SearchRequest(q, something(profile, preferred_profile()), profile !== nothing, mode, repo, cti, meta, author, reading, pd, retrieval, conv,
-                  client_of(req))
+                  share, client_of(req))
 end
 
 "`level:value` (for example `disciplina:CIENCIA DE LOS ORDENADORES`) to `level => value`, validated against the store. (The levels and the values are data.)"
@@ -123,26 +127,32 @@ function run_search(s, p::SearchRequest, profile::Profile=p.profile)
 end
 
 """
-The next step of a conversation: follows `p.conv`'s or starts one; searches the question (alone: the previous ones do
+The next step of a conversation: follows `p.conv`'s, or a copy of the shared one `p.share`, or starts one; searches the question (alone: the previous ones do
 not enter the search) and adds the step. Returns the conversation and the number of the step.
 """
 function new_step!(s, p::SearchRequest)
     tr = Trace()                                               # its times start now
     cs = s.conversations
-    c = nothing
+    c, base = nothing, nothing
     if !isempty(p.conv)
         c = live_conversation(cs, p.conv)
         c === nothing && throw(NoConversation())
         length(c.steps) >= c.max_steps && throw(StepLimit(c.max_steps))          # before searching
+    elseif !isempty(p.share)
+        base = base_conversation(cs; p.share)
+        base === nothing && throw(RequestError(t("core.share.gone")))
+        lim = questions_allowed(cs)                                # whoever goes on, with their own limit
+        length(base.steps) >= lim && throw(StepLimit(lim))
     end
-    profile = !p.explicit && c !== nothing ? c.profile : p.profile          # following without naming one: the conversation's
+    origin = c !== nothing ? c : base
+    profile = !p.explicit && origin !== nothing ? origin.profile : p.profile    # following without naming one: the conversation's
     r = run_search(s, p, profile)
     stamp!(tr, "searched")
     record_allotment!(tr, r.allotment, length(r.results))          # the reading, its split and its overflow, in the step's cost
     record_scanned!(tr, s.store.units)                             # what the search went over: what it is charged for (RAGKit)
-    c === nothing && (c = new_conversation!(cs, nothing, profile))
+    c === nothing && (c = new_conversation!(cs, base, profile))
     n = add_step!(cs, c, Step(r, profile, tr), profile)
-    log_event("question", merge!(log_search(p, profile, r; conv=c.id, step=n), trace_log(c.steps[n])))
+    log_event("question", merge!(log_search(p, profile, r; conv=c.id, step=n, from_share=!isempty(p.share)), trace_log(c.steps[n])))
     c, n
 end
 
@@ -256,13 +266,14 @@ end
 asks_requests(req::HTTP.Request) = get(Dict(query_pairs(req)), "requests", "0") == "1"
 
 """
-A whole conversation, by `id`, as RAGKit gives it (`conversation_dict`: schema, created and updated, the versions its
+A whole conversation, by `id` (a live one) or `share` (a shared one), as RAGKit gives it (`conversation_dict`: schema, created and updated, the versions its
 steps ran with, the profile copy and the steps with their times, cost and answer) plus `max_steps`. With `requests=1`,
 each step brings the model's request too; without it, its SHA-1.
 """
 function api_conversation(req::HTTP.Request)
     s = service()
-    c = live_conversation(s.conversations, get(Dict(query_pairs(req)), "id", ""))
+    d = Dict(query_pairs(req))
+    c = haskey(d, "share") ? shared_session(s.conversations, d["share"]) : live_conversation(s.conversations, get(d, "id", ""))
     c === nothing && throw(NoConversation())
     Oxygen.json(merge(conversation_dict(s.conversations, c; requests=asks_requests(req)), Dict{String,Any}("max_steps" => step_limit(s.conversations, c))))
 end

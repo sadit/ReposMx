@@ -253,7 +253,8 @@ function question_box(s, steps::Int; oob::Bool=false, view::Symbol=:home, can_li
     """
 end
 
-function search_form(s, c::Union{Nothing,Conversation}, author::Union{Nothing,Author}; initial_meta::AbstractString="", view::Symbol=:alternative)
+function search_form(s, c::Union{Nothing,Conversation}, author::Union{Nothing,Author}; initial_meta::AbstractString="", view::Symbol=:alternative,
+                     share::AbstractString="")
     steps = c === nothing ? Step[] : c.steps
     last_step = isempty(steps) ? nothing : last(steps)
     mode = last_step === nothing ? first(modes(s.store)) : last_step.mode
@@ -265,7 +266,8 @@ function search_form(s, c::Union{Nothing,Conversation}, author::Union{Nothing,Au
     <form action="$(s.prefix)/search" method="get" hx-get="$(s.prefix)/search" hx-target="#steps" hx-swap="beforeend"
           hx-indicator="#waiting" hx-disabled-elt="find button[type=submit]"
           x-data="{ busy: false }" @answering.window="busy = \$event.detail" class="mt-6 space-y-4">
-      $(hidden_input("conv", c === nothing ? "" : c.id))
+      $(hidden_input("conv", c === nothing || !isempty(share) ? "" : c.id))
+      $(hidden_input("share", share))
       $(hidden_input("author", author === nothing ? "" : author.id))
       $(view == :alternative ? hidden_input("view", "alternative") : "")
       $(question_box(s, length(steps); view, can_list=author === nothing, limit=step_limit(s.conversations, c)))
@@ -433,16 +435,19 @@ function documents_heading(s, author::Union{Nothing,Author}; view::Symbol=:alter
     """
 end
 
-function documents_view(s, c::Union{Nothing,Conversation}, author::Union{Nothing,Author}, notices::AbstractString=""; meta::AbstractString="")
+function documents_view(s, c::Union{Nothing,Conversation}, author::Union{Nothing,Author}, notices::AbstractString=""; meta::AbstractString="",
+                        share::AbstractString="")
     steps = c === nothing ? Step[] : c.steps
-    conv = c === nothing ? "" : c.id
+    conv = c === nothing || !isempty(share) ? "" : c.id          # a shared conversation is read-only: asking goes on in a copy
     title = isempty(steps) ? (author === nothing ? "" : author.name) : first(steps).query
     body = """
+    $(isempty(share) ? "" : share_banner(s.conversations, share))
     <main id="steps" class="space-y-8">
     $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i), limit=step_limit(s.conversations, c)) for (i, p) in enumerate(steps)), "\n"))
     </main>
+    $(conversation_tools(s.conversations, c; conv, share))
     <div id="notices" class="mt-4">$notices</div>
-    $(search_form(s, c, author; initial_meta=meta))
+    $(search_form(s, c, author; initial_meta=meta, share))
     <p id="waiting" class="htmx-indicator mt-4 text-sm text-muted">$(t("pages.searching"))</p>
     <div id="list" class="mt-8"></div>
     """
@@ -457,9 +462,9 @@ the chosen one: description, keywords and neighbors (to change to one of them). 
 metadisciplines their documents fell in are lit (`data-metadisciplines` of the step or of the list). It starts small if
 there is already a metadiscipline or a conversation.
 """
-function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""; meta::AbstractString="")
+function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""; meta::AbstractString="", share::AbstractString="")
     steps = c === nothing ? Step[] : c.steps
-    conv = c === nothing ? "" : c.id
+    conv = c === nothing || !isempty(share) ? "" : c.id          # a shared conversation is read-only: asking goes on in a copy
     title = isempty(steps) ? "" : first(steps).query
     m = isempty(steps) ? String(meta) : last(steps).meta
     large = isempty(steps) && isempty(m)
@@ -475,11 +480,13 @@ function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""
     if !has_metadisciplines(s.store)
         body = """
         $(documents_heading(s, nothing; view=:home))
-        <main id="steps" class="space-y-8">
+        $(isempty(share) ? "" : share_banner(s.conversations, share))
+    <main id="steps" class="space-y-8">
         $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i), limit=step_limit(s.conversations, c)) for (i, p) in enumerate(steps)), "\n"))
         </main>
+        $(conversation_tools(s.conversations, c; conv, share))
         <div id="notices" class="mt-4">$notices</div>
-        $(search_form(s, c, nothing; initial_meta=m, view=:alternative))
+        $(search_form(s, c, nothing; initial_meta=m, view=:alternative, share))
         <p id="waiting" class="htmx-indicator mt-4 text-sm text-muted">$(t("pages.searching"))</p>
         <div id="list" class="mt-8"></div>
         """
@@ -509,11 +516,13 @@ function home_view(s, c::Union{Nothing,Conversation}, notices::AbstractString=""
          class="flex flex-col gap-6 lg:flex-row lg:items-start">
       <div class="order-2 min-w-0 flex-1 lg:order-1">
         $(documents_heading(s, nothing; view=:home))
-        <main id="steps" class="space-y-8">
+        $(isempty(share) ? "" : share_banner(s.conversations, share))
+    <main id="steps" class="space-y-8">
         $(join((step_html(s, conv, i, p; last_one=i == length(steps), base=fragments_before(c, i), limit=step_limit(s.conversations, c)) for (i, p) in enumerate(steps)), "\n"))
         </main>
+        $(conversation_tools(s.conversations, c; conv, share))
         <div id="notices" class="mt-4">$notices</div>
-        $(search_form(s, c, nothing; initial_meta=m, view=:home))
+        $(search_form(s, c, nothing; initial_meta=m, view=:home, share))
         <p id="waiting" class="htmx-indicator mt-4 text-sm text-muted">$(t("pages.searching"))</p>
         <div id="list" class="mt-8"></div>
       </div>
@@ -587,16 +596,20 @@ function list_html(s, rs::Vector{Result}, order::AbstractString, filters::Abstra
 end
 
 """
-Documents in the `view` (:home or :alternative): the cover page, a live conversation (`?conv=`) or, only in the
-alternative, an author's output (`?author=`; on the home page it also leads to the alternative).
+Documents in the `view` (:home or :alternative): the cover page, a live conversation (`?conv=`), a shared one
+(`?share=`, read-only: asking goes on in a copy; RAGKit's shares) or, only in the alternative, an author's output
+(`?author=`; on the home page it also leads to the alternative).
 """
 function documents_page(req::HTTP.Request, view::Symbol)
     s = service()
     d = Dict(query_pairs(req))
-    c, notice_, status = nothing, "", 200
+    c, notice_, status, share = nothing, "", 200, ""
     if haskey(d, "conv")
         c = live_conversation(s.conversations, d["conv"])
         c === nothing && (notice_ = no_conversation_notice(s.prefix))
+    elseif haskey(d, "share")
+        c = shared_session(s.conversations, d["share"])
+        c === nothing ? ((notice_, status) = (share_gone_notice(), 404)) : (share = d["share"])
     end
     au = c !== nothing && !isempty(c.steps) ? last(c.steps).author : nothing
     if au === nothing && !isempty(get(d, "author", ""))
@@ -605,14 +618,14 @@ function documents_page(req::HTTP.Request, view::Symbol)
     end
     meta = String(strip(get(d, "meta", "")))
     haskey(s.store.meta_docs, meta) || (meta = "")
-    pag = view == :home && au === nothing ? home_view(s, c, notice_; meta) : documents_view(s, c, au, notice_; meta)
+    pag = view == :home && au === nothing ? home_view(s, c, notice_; meta, share) : documents_view(s, c, au, notice_; meta, share)
     Oxygen.html(pag; status, headers=HTML_HEADERS)
 end
 page_home(req::HTTP.Request) = documents_page(req, :home)
 page_alternative(req::HTTP.Request) = documents_page(req, :alternative)
 
 """
-A question: adds the step to the conversation (`conv`) or to a new one. With htmx it returns only the step, plus what
+A question: adds the step to the conversation (`conv`), to a copy of a shared one (`share`) or to a new one. With htmx it returns only the step, plus what
 changes outside it; without htmx it sends to the page of the conversation, so that reloading it does not repeat the question.
 """
 function page_search(req::HTTP.Request)
@@ -627,6 +640,7 @@ function page_search(req::HTTP.Request)
         htmx || return HTTP.Response(303, ["Location" => where_to * "#p$n", HTML_HEADERS...])
         body = string(step_html(s, c.id, n, c.steps[n]; last_one=true, base=fragments_before(c, n), limit=c.max_steps),
                       question_box(s, n; oob=true, view, can_list=isempty(p.author), limit=c.max_steps), hidden_input("conv", c.id; oob=true),
+                      hidden_input("share", ""; oob=true), conversation_tools(s.conversations, c; conv=c.id, oob=true),
                       """<div id="notices" hx-swap-oob="true" class="mt-4"></div>""")
         return Oxygen.html(body; headers=[HTML_HEADERS..., (isempty(p.conv) ? "HX-Push-Url" : "HX-Replace-Url") => where_to])
     catch e

@@ -51,6 +51,9 @@ check(!isempty(get(a, "authors", [])), "/api/authors finds authors")
 check(get_("/api/search?q=agua&k=3").status == 400, "the old parameter k: 400 (it is `reading` now)")
 check(get_("/api/authors?q=garcia&k=3").status == 400, "and in the lists too (it is `list_size`)")
 
+section("exporting and sharing (RAGKit)")
+check_export_and_share("")                     # no example sessions here
+
 section("errors and escaping")
 check(get_("/api/search").status == 400, "without a query: 400")
 check_escaped("/references?q=" * escapeuri("<script>alert(1)</script>"))
