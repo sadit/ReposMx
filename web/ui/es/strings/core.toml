@@ -96,6 +96,7 @@ invite_text = "Te invitaron a usar {site}. Al aceptar se crea tu cuenta en este 
 invite_name = "Tu nombre (opcional)"
 invite_accept = "Aceptar la invitación"
 invite_invalid = "Esta invitación no existe, ya se usó o caducó."
+invite_return = "Esta liga te devuelve a tu cuenta, {name}, en este navegador."
 no_room = "La respuesta redactada no está disponible para esta pregunta: hoy ya no hay lugar para invitados nuevos, o la pregunta llegó desde otro sitio. Puedes ver lo encontrado; vuelve a preguntar desde esta página otro día."
 admin_required = "Hace falta la llave del servicio o una cuenta de administrador."
 save = "Guardar"
