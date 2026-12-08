@@ -155,6 +155,18 @@ prompts_edited = "{n} instrucciones, {edited} cambiadas por ti"
 restore_all = "Restaurar todas las instrucciones de este perfil"
 restore_all_confirm = "¿Volver al texto de fábrica todas las instrucciones de {profile}? Lo que cambiaste en ellas se pierde."
 restore_confirm = "¿Volver al texto de fábrica «{name}»? Lo que cambiaste se pierde."
+browsers_title = "Tus navegadores"
+browsers_help = "Cada navegador desde el que entraste guarda una llave de tu cuenta. Cierra la sesión en uno que ya no uses; para entrar desde otro, crea aquí una liga."
+browser_since = "Desde el {date}"
+browser_how_invitation = "al aceptar la invitación"
+browser_how_link = "con una liga de vuelta a tu cuenta"
+this_browser = "este navegador"
+browser_close = "Cerrar la sesión ahí"
+browser_close_confirm = "¿Cerrar la sesión de tu cuenta en ese navegador?"
+no_browser = "Ese navegador ya no tiene sesión."
+link_create = "Crear una liga para entrar desde otro navegador"
+link_title = "Liga para entrar desde otro navegador"
+link_help = "Ábrela en el otro navegador y acepta: entra a tu cuenta. Sirve una sola vez y caduca en {days} día. No la compartas: da acceso a tu cuenta."
 
 [files]
 # Los archivos propios de un registrado (RAGKit, user_files.jl), en la página de cuenta y en la búsqueda
