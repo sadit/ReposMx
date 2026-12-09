@@ -1,4 +1,4 @@
-# Perfiles de quien pregunta (RAGKit; RAG-Ambiental, PLAN.md 2.38): su nombre y lo que hace, como los ve el visitante.
+# Perfiles de quien pregunta (RAGWebApps; RAG-Ambiental, PLAN.md 2.38): su nombre y lo que hace, como los ve el visitante.
 # Sus ajustes (colecciones, lectura…) están en rag.toml, [profiles.*]; el texto de sus instrucciones, en prompts/profile/. Con
 # un solo perfil la página no muestra selector.
 

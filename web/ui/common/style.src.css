@@ -1,5 +1,5 @@
 /* This demo's part of the style sheet; the one that is served is style.css (in this folder), generated with ./style.sh
-   (RAGKit's `build_style`: Tailwind, then the kit's kit.css, with the color tokens, the five themes and the classes of
+   (RAGWebApps's `build_style`: Tailwind, then the kit's kit.css, with the color tokens, the five themes and the classes of
    the kit's JS, then this file). Tailwind takes the classes that appear in the files below (paths relative to this one).
 
    The colors are tokens (bg-page, text-muted, border-line, ...): see the kit's ui/common/kit.css. */

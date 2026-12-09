@@ -1,7 +1,7 @@
 # Las dos cuentas (notas globales): el índice denso (8 bits, rotación QR) contra la búsqueda exacta en Float32
 # sobre los mismos vectores, con consultas reales codificadas por Ollama. Recuperación de los 10 primeros
 # (partes, sin límite por documento) y tiempo por consulta.
-# Uso: julia +1.13.3 --project=web experiments/rag_web/denso_vs_exacta.jl   (el codificador de consultas es el del demo, RAGKit)
+# Uso: julia +1.13.3 --project=web experiments/rag_web/denso_vs_exacta.jl   (el codificador de consultas es el del demo, RAGWebApps)
 using ReposMx, ReposMxWeb, JSON, LinearAlgebra, Statistics
 const D = ReposMx.Dense
 idx, data = "data/index", "data/repos"

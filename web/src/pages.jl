@@ -1,7 +1,7 @@
 # The HTML face: pages and fragments for htmx. Everything is assembled on the server; the browser only loads htmx,
 # Alpine.js, the style sheet (Tailwind, generated with web/style.sh from the classes of this file, of the JS files of
 # ui/common and of the kit) and the kit's answer.js, which listens to the stream of the written answer. The common files
-# are RAGKit's (`static_url("kit/…")`). The links carry the service prefix: the demo lives under a path of an address
+# are RAGWebApps's (`static_url("kit/…")`). The links carry the service prefix: the demo lives under a path of an address
 # shared with other demos (the portero).
 #
 # Every phrase the visitor reads comes from `ui/<lang>/strings/pages.toml` (looked up with `t`); here lives the structure
@@ -11,7 +11,7 @@
 # authors and references (lists) and the map of the metadisciplines.
 #
 # The colors are tokens (bg-page, text-muted, ...) that the kit's kit.css defines for each theme; the five themes, the
-# same in every demo, are RAGKit's (`theme_select`, `theme_script`, `theme_attributes`): slate (with no choice, user's
+# same in every demo, are RAGWebApps's (`theme_select`, `theme_script`, `theme_attributes`): slate (with no choice, user's
 # indication, 2026-11-27), light and dark Solarized, classic and auto (it follows the system: light or dark Solarized).
 # The theme goes in <html data-theme> from the server, so that it does not flicker; the choice is remembered in the
 # browser (the kit's theme.js).
@@ -31,7 +31,7 @@ const CHIP_CLASS = "rounded-full bg-highlight px-2 py-0.5 font-medium text-link 
 const SECONDARY_BUTTON_CLASS = "shrink-0 rounded-lg border border-line bg-surface px-4 py-3 font-medium text-link shadow-sm hover:bg-highlight focus:outline-none focus:ring-2 focus:ring-link/50 disabled:cursor-not-allowed disabled:opacity-50"
 
 """
-The phrases the JS files need (this app's and the kit's, RAGKit's `KIT_JS_PHRASES`), which `ui_strings_script` puts
+The phrases the JS files need (this app's and the kit's, RAGWebApps's `KIT_JS_PHRASES`), which `ui_strings_script` puts
 in <head> as a JSON blob. The values with `{name}` are templates the JS fills in. Only these go to the browser.
 """
 function js_strings()
@@ -77,7 +77,7 @@ function color_dot(s, m; size="size-2.5")
 end
 meta_chip(s, m) = """<span class="inline-flex items-center gap-1.5 $CHIP_CLASS">$(color_dot(s, m; size="size-2"))$(html_escape(metadiscipline_name(s.store, m)))</span>"""
 
-"The top bar (RAGKit's `navbar`): the four tabs and the project site, in another browser tab."
+"The top bar (RAGWebApps's `navbar`): the four tabs and the project site, in another browser tab."
 top_bar(s, current::Symbol) =
     navbar(s.prefix, nav_tab(:home, TITLE, "/"),
            [nav_tab(:documents, t("pages.nav.documents"), "/");
@@ -597,7 +597,7 @@ end
 
 """
 Documents in the `view` (:home or :alternative): the cover page, a live conversation (`?conv=`), a shared one
-(`?share=`, read-only: asking goes on in a copy; RAGKit's shares) or, only in the alternative, an author's output
+(`?share=`, read-only: asking goes on in a copy; RAGWebApps's shares) or, only in the alternative, an author's output
 (`?author=`; on the home page it also leads to the alternative).
 """
 function documents_page(req::HTTP.Request, view::Symbol)
@@ -790,6 +790,6 @@ function page_map(req::HTTP.Request)
     Oxygen.html(page(s, :map, t("pages.map.title"), body; heading, scripts=["kit/vendor/d3.min.js", "kit/graph.js", "map.js"], width="max-w-6xl"); headers=HTML_HEADERS)
 end
 
-"The stream of the written answer of a step (RAGKit's `answer_stream`), with this demo's fragments and collection."
+"The stream of the written answer of a step (RAGWebApps's `answer_stream`), with this demo's fragments and collection."
 stream_answer(stream::HTTP.Stream) =
     (s = service(); answer_stream(stream, s.conversations, s.generator; fragment=fragment_hook, collection=collection_hook))

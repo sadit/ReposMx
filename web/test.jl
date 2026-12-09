@@ -1,5 +1,5 @@
 # HTTP test of the web demo, with the service up (web/serve.sh), without asking the model for anything: what every demo
-# checks (RAGKit.HTTPChecks: /api/health with the versions record, the language, the limits and the reading quota of
+# checks (RAGWebApps.HTTPChecks: /api/health with the versions record, the language, the limits and the reading quota of
 # rag.toml; the footer with the disclaimer; the headers of the pages; that the common files are only the kit's) and this
 # demo's own: its pages, a search and a list in each mode, the authors and the references, the parameters it rejects
 # (`k`, now `reading` or `list_size`) and that what a visitor types comes out escaped. The written answer is not asked
@@ -7,7 +7,7 @@
 # Usage: julia +1.13 --project=web web/test.jl [http://127.0.0.1:8790/reposmx] [rag.toml]
 #   rag.toml: the one the instance serves (server.toml [[systems]] config), if not this folder's
 using HTTP, JSON, URIs
-using RAGKit.HTTPChecks
+using RAGWebApps.HTTPChecks
 
 const BASE = rstrip(length(ARGS) > 0 ? ARGS[1] : "http://127.0.0.1:8790/reposmx", '/')
 start!(BASE; app_dir=@__DIR__, config=length(ARGS) > 1 ? ARGS[2] : joinpath(@__DIR__, "rag.toml"))
@@ -51,7 +51,7 @@ check(!isempty(get(a, "authors", [])), "/api/authors finds authors")
 check(get_("/api/search?q=agua&k=3").status == 400, "the old parameter k: 400 (it is `reading` now)")
 check(get_("/api/authors?q=garcia&k=3").status == 400, "and in the lists too (it is `list_size`)")
 
-section("exporting and sharing (RAGKit)")
+section("exporting and sharing (RAGWebApps)")
 check_export_and_share("")                     # no example sessions here
 
 section("errors and escaping")

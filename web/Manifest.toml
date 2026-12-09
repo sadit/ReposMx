@@ -2,7 +2,7 @@
 
 julia_version = "1.13.3"
 manifest_format = "2.1"
-project_hash = "521a494eeb0761ffcf18f83ef187cc8390f1b8fc"
+project_hash = "8bc00d73f10eaf66f6862376763a7a1043f61396"
 
 [[deps.AbstractTrees]]
 git-tree-sha1 = "2d9c9a55f9c93e8887ad391fbae72f8ef55e1177"
@@ -100,6 +100,10 @@ git-tree-sha1 = "389ad5c84de1ae7cf0e28e381131c98ea87d54fc"
 registries = "General"
 uuid = "fa961155-64e5-5f13-b03f-caf6b980ea82"
 version = "0.5.0"
+
+[[deps.CRC32c]]
+uuid = "8bf52ea8-c179-5cab-976a-9e18b702a9bc"
+version = "1.11.0"
 
 [[deps.Cairo_jll]]
 deps = ["Artifacts", "Bzip2_jll", "CompilerSupportLibraries_jll", "Fontconfig_jll", "FreeType2_jll", "Glib_jll", "JLLWrappers", "Libdl", "Pixman_jll", "Xorg_libXext_jll", "Xorg_libXrender_jll", "Zlib_jll", "libpng_jll"]
@@ -783,11 +787,11 @@ version = "2.11.3"
     [deps.QuadGK.weakdeps]
     Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 
-[[deps.RAGKit]]
-deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksFS", "SHA", "Sockets", "TOML", "pandoc_jll"]
-git-tree-sha1 = "fff698eb0a4ab409423a0d70b43412631192bc02"
+[[deps.RAGWebApps]]
+deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksDB", "SHA", "Sockets", "TOML", "pandoc_jll"]
+git-tree-sha1 = "af71b7b496bf4494d4baa1dd9813ec348dd8e07a"
 repo-rev = "main"
-repo-url = "git@github.com:sadit/RAGKit.git"
+repo-url = "git@github.com:sadit/RAGWebApps.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"
 version = "0.1.0"
 
@@ -828,7 +832,7 @@ uuid = "b7f9d8a1-4321-4f12-9876-123456789abc"
 version = "0.2.0"
 
 [[deps.ReposMxWeb]]
-deps = ["Dates", "HTTP", "JSON", "Oxygen", "RAGKit", "ReposMx", "SimilaritySearch", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
+deps = ["Dates", "HTTP", "JSON", "Oxygen", "RAGWebApps", "ReposMx", "SimilaritySearch", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
 path = "."
 uuid = "5d0c8f1e-7a42-4b6e-9c1d-3f2a8e6b9d47"
 version = "0.1.0"
@@ -855,11 +859,11 @@ uuid = "f50d1b31-88e8-58de-be2c-1cc44531875f"
 version = "0.5.2+0"
 
 [[deps.RocksDB]]
-deps = ["CEnum", "RocksDB_jll", "Serialization"]
-git-tree-sha1 = "5b5138641e0d62b0f1bef622e7a1fc03d1e9e19d"
+deps = ["CEnum", "CRC32c", "RocksDB_jll", "SHA", "Serialization", "TOML", "Zstd_jll"]
+git-tree-sha1 = "9e1b31d868cfe5973ed954d38bc5827f8cbfc6af"
 registries = "General"
 uuid = "ed16a602-456b-4bce-8851-d9cfcf778d34"
-version = "1.0.0"
+version = "1.1.0"
 
 [[deps.RocksDB_jll]]
 deps = ["Artifacts", "Bzip2_jll", "JLLWrappers", "Libdl", "Liburing_jll", "Lz4_jll", "Zlib_jll", "Zstd_jll", "snappy_jll"]
@@ -867,14 +871,6 @@ git-tree-sha1 = "c3dd51ebe6eea809a87434f8097e147094fe4879"
 registries = "General"
 uuid = "929051ad-fb88-5b66-b23d-0e6143a08ed8"
 version = "11.1.2+0"
-
-[[deps.RocksFS]]
-deps = ["RocksDB"]
-git-tree-sha1 = "ed016a7dc5d6d2edb4a1a9b3d2ed2adea44a284b"
-repo-rev = "main"
-repo-url = "git@github.com:sadit/RocksFS.jl.git"
-uuid = "5244c8ff-8748-424a-ac6c-165a9035190e"
-version = "0.1.0"
 
 [[deps.RomanNumerals]]
 deps = ["Primes"]

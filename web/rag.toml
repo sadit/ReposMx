@@ -1,9 +1,9 @@
 # What is particular to ReposMx (the data handler, as in RAG-Ambiental's system/web/rag.toml): its settings, how its data
 # names things and the limits per user, session and service. The code asks for everything by its own (English) names and
-# only RAGKit and src/project.jl read this file. The data keeps the language of its source: the names on the right side of the
+# only RAGWebApps and src/project.jl read this file. The data keeps the language of its source: the names on the right side of the
 # [data.*] tables are those of the files, of the engine and of the records, and they are never translated.
 #
-# It is one RAG system: a server (RAGKit, server.toml next to it) serves it at a mount, with its data folders, the port,
+# It is one RAG system: a server (RAGWebApps, server.toml next to it) serves it at a mount, with its data folders, the port,
 # the encoder's URL and the generators. Nothing here is read from the environment.
 
 [project]
@@ -21,7 +21,7 @@ public_section = "ficha"
 # collection. The authors and the references are searched on their own pages, not in a conversation.
 order = ["documents"]
 
-# The profiles of whoever asks (RAGKit, profiles.jl; RAG-Ambiental's PLAN.md 2.38, «Octava vuelta»). Their name and
+# The profiles of whoever asks (RAGWebApps, profiles.jl; RAG-Ambiental's PLAN.md 2.38, «Octava vuelta»). Their name and
 # description are in ui/<lang>/strings/profiles.toml and the text of their instructions in ui/<lang>/prompts/profile/.
 # `reading`: how many fragments it wants to read in total (what a question reads is the least of this, the user level's
 # `reading_quota` and a `reading` asked in the API); `retrieval = "per_collection"` (with one collection, the same as
@@ -41,7 +41,7 @@ levels = ["area", "campo", "disciplina"]
 discipline = "disciplina"
 
 [encoder]
-# The query encoder (RAGKit, Ollama): the contract with the stored vectors, not text for the visitor. The instruction is
+# The query encoder (RAGWebApps, Ollama): the contract with the stored vectors, not text for the visitor. The instruction is
 # byte-exact (it was the core's Dense.QUERY_INSTRUCTION until 2026-12-02). Where Ollama is, is server.toml's [encoder] url.
 model = "qwen3-embedding:0.6b-fp16"
 dim = 1024
@@ -152,7 +152,7 @@ suggestions = 3                          # follow-up questions asked with each a
 # (the simultaneous searches are the process's and the answer queue and answers at once the generator's: server.toml)
 
 [users]
-enabled = true                           # the accounts (RAGKit, PLAN.md 2.38 of RAG-Ambiental): on since 2026-12-04
+enabled = true                           # the accounts (RAGWebApps, PLAN.md 2.38 of RAG-Ambiental): on since 2026-12-04
 invitations = false                      # registered users, by invitation link (none here: only guests)
 
 [users.guest]
@@ -181,7 +181,7 @@ per_guest_daily_credits = 10              # each guest, per day (about 10 answer
 ttl_days = 7
 
 [credits]
-# The rate of the credits (RAGKit; RAG-Ambiental's PLAN.md 2.38, fourteenth and sixteenth rounds). At startup it becomes
+# The rate of the credits (RAGWebApps; RAG-Ambiental's PLAN.md 2.38, fourteenth and sixteenth rounds). At startup it becomes
 # the rate in force of the accounts tree (/system/rates/, a new version) when it changed; a change through the admin API
 # stays until this changes. A credit is about one typical answered question (the usage logs' medians, 2026-12-06: some
 # 3,500 tokens read and 270 written).

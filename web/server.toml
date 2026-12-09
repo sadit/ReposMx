@@ -1,4 +1,4 @@
-# The server of the web demo (RAGKit's server.jl; RAG-Ambiental's PLAN.md 2.39, «Configuración global del servidor y un
+# The server of the web demo (RAGWebApps's server.jl; RAG-Ambiental's PLAN.md 2.39, «Configuración global del servidor y un
 # rag.toml por sistema»): one per process. It says where it listens, where Ollama is, which generators there are and how
 # their API is used, and which RAG systems it serves (each one a rag.toml at a mount, with its data folders). Paths are
 # relative to this file. It has no secrets: the keys are in the secrets file it names (outside git, mode 600):

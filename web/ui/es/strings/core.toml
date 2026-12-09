@@ -4,7 +4,7 @@ mode_unavailable = "modo no disponible: {mode}"
 and_others = " y otros"
 
 [encoder]
-# Los del codificador de RAGKit.
+# Los del codificador de RAGWebApps.
 prefix = "codificador de consultas: "
 unreachable = "Ollama no responde en {url} ({type}); ¿está arriba?"
 status = "Ollama respondió {status}: {body}"
@@ -28,7 +28,7 @@ silent = "{who} lleva {secs} s sin mandar nada"
 cut = "{who} cortó la respuesta"
 rewrite_slow = "la reescritura tardó más de {secs} s"
 
-# Los temas de color, los mismos en todos los demos (RAGKit, kit.css y theme_select).
+# Los temas de color, los mismos en todos los demos (RAGWebApps, kit.css y theme_select).
 [theme]
 label = "Tema"
 slate = "Pizarra"
@@ -37,19 +37,19 @@ solarized_dark = "Solarized oscuro"
 classic = "Clásico"
 auto = "Automático (del sistema)"
 
-# Las páginas (RAGKit, page.jl): el aviso de una conversación perdida.
+# Las páginas (RAGWebApps, page.jl): el aviso de una conversación perdida.
 [page]
 no_conversation = "Esa conversación ya no está en la memoria del servidor (se pierden al reiniciarlo o cuando llevan mucho sin usarse)."
 start_new_conversation = "Empezar una conversación nueva"
 
-# Lo que dice quien espera: es un demo con recursos limitados (RAGKit, slow_notice).
+# Lo que dice quien espera: es un demo con recursos limitados (RAGWebApps, slow_notice).
 [slow]
 local = "Este demo tiene recursos limitados (un solo servidor, sin GPU): redacta una respuesta a la vez y cada una tarda cerca de un minuto."
 remote = "Este demo tiene recursos limitados: redacta {amount} a la vez."
 one_answer = "una respuesta"
 n_answers = "{n} respuestas"
 
-# La caja de la respuesta redactada (RAGKit, answer_box).
+# La caja de la respuesta redactada (RAGWebApps, answer_box).
 [answer]
 fragment_one = "el fragmento {n}"
 fragments_range = "los fragmentos {from} a {to}"
@@ -65,14 +65,14 @@ noscript = "La respuesta redactada necesita JavaScript; las fuentes de abajo no.
 generated_by = "Texto generado por {name} con {what}{and_previous}; las citas llevan el número del documento en la lista de fuentes. Puede estar equivocado: verifícalo en las fuentes."
 and_previous = " y las preguntas y respuestas anteriores"
 
-# El flujo de la respuesta (RAGKit, answer_stream).
+# El flujo de la respuesta (RAGWebApps, answer_stream).
 [stream]
 gone = "Esta conversación ya no está en la memoria del servidor; empieza una nueva."
 written_in = "Redactada en {s} s."
 busy = "{slow} En este momento hay demasiadas en fila. Las fuentes de abajo son el resultado de tu búsqueda; espera un par de minutos y vuelve a intentarlo."
 unavailable = "El modelo que redacta no está disponible en este momento. Las fuentes de abajo son el resultado de tu búsqueda."
 
-# Las cuentas (RAGKit, visitors.jl; PLAN.md 2.38 de RAG-Ambiental): la página de la cuenta, la invitación y avisos.
+# Las cuentas (RAGWebApps, visitors.jl; PLAN.md 2.38 de RAG-Ambiental): la página de la cuenta, la invitación y avisos.
 [account]
 nav = "Cuenta"
 nav_guest = "Invitado"
@@ -169,7 +169,7 @@ link_title = "Liga para entrar desde otro navegador"
 link_help = "Ábrela en el otro navegador y acepta: entra a tu cuenta. Sirve una sola vez y caduca en {days} día. No la compartas: da acceso a tu cuenta."
 
 [files]
-# Los archivos propios de un registrado (RAGKit, user_files.jl), en la página de cuenta y en la búsqueda
+# Los archivos propios de un registrado (RAGWebApps, user_files.jl), en la página de cuenta y en la búsqueda
 title = "Mis archivos"
 help = "Sube archivos (Markdown, Word, OpenDocument, PDF con texto, hojas de cálculo, CSV, HTML…) y ponle una etiqueta a cada uno: los que llevan la misma etiqueta forman una colección tuya, en la que tus preguntas buscan como en las demás. Sólo tú buscas en ellos. Cada archivo se convierte, se parte y se codifica un momento después de llegar."
 limits = "{files} de {max_files} archivos; {units} de {max_units} fragmentos; hasta {size} por archivo."
@@ -234,7 +234,7 @@ js_too_big = "{name}: pasa de {max}"
 js_done = "Listo. La lista de abajo dice cómo va cada archivo."
 
 [credits]
-# Los créditos de quien pregunta (RAGKit, credits.jl): la página de cuenta y las razones para no responder
+# Los créditos de quien pregunta (RAGWebApps, credits.jl): la página de cuenta y las razones para no responder
 title = "Créditos"
 balance = "Tu saldo: {n} créditos."
 allowance = "Cada mes se repone hasta {n} créditos (lo que pase de eso se queda)."
@@ -256,7 +256,7 @@ guests_day = "Sin respuesta: los invitados ya usaron los créditos de hoy. Maña
 guest_today = "Hoy llevas {used} de tus {cap} créditos de invitado."
 
 [mcp]
-# El RAG como servidor MCP (RAGKit, mcp.jl): las llaves para clientes en la página de cuenta y lo que lee el modelo de un cliente
+# El RAG como servidor MCP (RAGWebApps, mcp.jl): las llaves para clientes en la página de cuenta y lo que lee el modelo de un cliente
 title = "Clientes con llave (MCP)"
 help = "Un cliente de MCP (Claude Code, Cursor u otro) puede buscar en {project} con tu cuenta: su modelo lee los fragmentos y redacta. Cada búsqueda se paga de tu saldo de créditos. Dale a cada cliente su propia llave; aquí la puedes revocar."
 url = "Dirección del servidor:"

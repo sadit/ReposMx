@@ -18,7 +18,7 @@ end
 
 struct SearchRequest
     q::String
-    profile::Profile        # the one asked for, or the default (RAGKit's profiles)
+    profile::Profile        # the one asked for, or the default (RAGWebApps's profiles)
     explicit::Bool          # the request named it; if not, following a conversation, its copy applies
     mode::Symbol
     repo::String
@@ -29,7 +29,7 @@ struct SearchRequest
     per_document::Union{Nothing,Int}
     retrieval::Union{Nothing,String}
     conv::String            # the conversation being followed ("" = a new one)
-    share::String           # or the shared conversation to start from (RAGKit's shares)
+    share::String           # or the shared conversation to start from (RAGWebApps's shares)
     client::String          # "browser" or "other": for the usage log, without keeping who it is
 end
 
@@ -55,7 +55,7 @@ function parse_request(req::HTTP.Request, s; no_query::Bool=false)
         if key == "q"
             q = String(strip(v))
         elseif key == "profile"
-            profile = visitor_profile(strip(v))            # a registered user's copy (RAGKit), else the factory one
+            profile = visitor_profile(strip(v))            # a registered user's copy (RAGWebApps), else the factory one
             profile === nothing && throw(RequestError(t("api.profile_must_be"; list=join((x.key for x in profiles()), ", "))))
         elseif key == "retrieval"
             retrieval = String(strip(v))
@@ -113,7 +113,7 @@ end
 
 """
 Runs the search with the service's slots and the profile's settings, and leaves a line in the log, without the query
-text. The reading is RAGKit's `effective_reading` (the least of the profile's, the guest's `reading_quota` and the request's).
+text. The reading is RAGWebApps's `effective_reading` (the least of the profile's, the guest's `reading_quota` and the request's).
 """
 function run_search(s, p::SearchRequest, profile::Profile=p.profile)
     rd = effective_reading(profile; reading=p.reading)
@@ -149,7 +149,7 @@ function new_step!(s, p::SearchRequest)
     r = run_search(s, p, profile)
     stamp!(tr, "searched")
     record_allotment!(tr, r.allotment, length(r.results))          # the reading, its split and its overflow, in the step's cost
-    record_scanned!(tr, s.store.units)                             # what the search went over: what it is charged for (RAGKit)
+    record_scanned!(tr, s.store.units)                             # what the search went over: what it is charged for (RAGWebApps)
     c === nothing && (c = new_conversation!(cs, base, profile))
     n = add_step!(cs, c, Step(r, profile, tr), profile)
     log_event("question", merge!(log_search(p, profile, r; conv=c.id, step=n, from_share=!isempty(p.share)), trace_log(c.steps[n])))
@@ -164,8 +164,8 @@ filters_log(p::SearchRequest) = Dict{String,Any}("mode" => String(p.mode), "repo
     "cti" => p.cti === nothing ? nothing : Dict("level" => first(p.cti), "value" => last(p.cti)), "metadiscipline" => p.meta, "client" => p.client)
 
 """
-What the usage log records of a search of documents (RAGKit's usage_log.jl), with the profile copy it went with and how
-its reading was split (`allotment`, RAGKit).
+What the usage log records of a search of documents (RAGWebApps's usage_log.jl), with the profile copy it went with and how
+its reading was split (`allotment`, RAGWebApps).
 `collection` is what was searched, as `/api/collections` names it: here "documents"; "authors" and "references" go
 with `log_list_search`.
 """
@@ -249,7 +249,7 @@ function api_answer(req::HTTP.Request)
     p = c.steps[n]
     refusal = answer_refusal(c)                                # with accounts: nobody's conversation, no answer
     if refusal === nothing && !isempty(p.results)
-        # with the conversation's profile and history; if another question no longer fits, none is proposed (RAGKit, answer_step!)
+        # with the conversation's profile and history; if another question no longer fits, none is proposed (RAGWebApps, answer_step!)
         secs = @elapsed ans = answer_step!(s.conversations, c, n, s.generator, fragment_hook; collection=collection_hook)
         log_line(ans, secs, n)
         log_answer(c, n, ans, secs)
@@ -266,7 +266,7 @@ end
 asks_requests(req::HTTP.Request) = get(Dict(query_pairs(req)), "requests", "0") == "1"
 
 """
-A whole conversation, by `id` (a live one) or `share` (a shared one), as RAGKit gives it (`conversation_dict`: schema, created and updated, the versions its
+A whole conversation, by `id` (a live one) or `share` (a shared one), as RAGWebApps gives it (`conversation_dict`: schema, created and updated, the versions its
 steps ran with, the profile copy and the steps with their times, cost and answer) plus `max_steps`. With `requests=1`,
 each step brings the model's request too; without it, its SHA-1.
 """

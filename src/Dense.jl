@@ -10,7 +10,7 @@ The dense index of the documents (docs/plan-rag-web.md, sections 3 and 4). Three
    one file of vectors per shard.
 3. [`build_dense_project`](@ref) builds the dense project from the units and the vectors, and
    [`open_dense`](@ref), [`search_dense`](@ref) and
-   [`search_among_documents`](@ref) search it (the query vector comes from the web demo's encoder, RAGKit).
+   [`search_among_documents`](@ref) search it (the query vector comes from the web demo's encoder, RAGWebApps).
 
 Layout of `<index_dir>/dense/` (with the other derived data, not among the repositories of
 `data_dir`):

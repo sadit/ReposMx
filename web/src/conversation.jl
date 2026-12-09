@@ -1,5 +1,5 @@
 # The steps of a conversation: what this demo keeps of each question. The conversation itself (the live ones, the limit
-# of steps, the history, the profile copy, the times, cost and versions of each step) is RAGKit's
+# of steps, the history, the profile copy, the times, cost and versions of each step) is RAGWebApps's
 # (`Conversation{Step}`, `Conversations{Step}`); here are the step's own fields and how they go to JSON (`step_dict`, the
 # kit's hooks, and back: `step_from`). Each question is searched alone. There are no registered users here, only guests
 # (RAG-Ambiental's PLAN.md 2.38, the user, 2026-12-04): a guest's conversations are kept in the accounts tree 48 hours
@@ -18,7 +18,7 @@ mutable struct Step
     results::Vector{Result}
     ms::Dict{String,Float64}                   # of the search
     answer::Union{Nothing,Answer}              # `nothing`: not written (in progress, cancelled or without generator)
-    trace::Trace                               # times, versions (RAGKit)
+    trace::Trace                               # times, versions (RAGWebApps)
 end
 Step(r::SearchResponse, profile::Profile, trace::Trace) = Step(r.query, profile.key, profile_name(profile.key), r.mode, r.repo, r.cti, r.meta, r.author, r.results, r.ms, nothing, trace)
 

@@ -63,7 +63,7 @@ cti_level_name(level::AbstractString) = display_name("cti_levels", level)
 struct CorpusStore
     engine::Search.SearchEngine
     dense::Union{Nothing,Dense.DenseIndex}
-    encoder::Encoder                 # RAGKit
+    encoder::Encoder                 # RAGWebApps
     repos::Vector{String}
     units::Int                     # of the dense project; 0 if unknown
     documents::Int                 # with a record in the dense one; 0 if unknown
@@ -206,7 +206,7 @@ struct SearchResponse
     meta::String                   # key of the meta-discipline; "" = no filter
     author::Union{Nothing,Author}
     results::Vector{Result}
-    allotment::Allotment           # how the reading was split (RAGKit): one collection here, so all of it to `documents`
+    allotment::Allotment           # how the reading was split (RAGWebApps): one collection here, so all of it to `documents`
     ms::Dict{String,Float64}
 end
 
@@ -250,15 +250,15 @@ end
 
 `repo` limits to one repository ("" = all); with `author` it is not used.
 
-`reading` is how many fragments come out (for a conversation, RAGKit's `effective_reading`: the least of the profile's,
-the user level's `reading_quota` and the one asked). `retrieval` (the profile's, RAGKit): `"per_collection"` or
+`reading` is how many fragments come out (for a conversation, RAGWebApps's `effective_reading`: the least of the profile's,
+the user level's `reading_quota` and the one asked). `retrieval` (the profile's, RAGWebApps): `"per_collection"` or
 `"combined"`. There is one collection here (`documents`, the parts of every document; rag.toml `[collections]`), so its
-share (RAGKit's `allot`) is the whole reading either way: the same search.
+share (RAGWebApps's `allot`) is the whole reading either way: the same search.
 """
 function search(s::CorpusStore, query::AbstractString; mode::Symbol=:dense, repo::AbstractString="",
                 cti::Union{Nothing,Pair{String,String}}=nothing, meta::AbstractString="", author::Union{Nothing,Author}=nothing,
                 reading::Int=10, reading_quota::Int=reading, per_document::Int=2, retrieval::AbstractString="per_collection")
-    a = allot(reading, retrieval, collection_keys(); reading_quota)            # RAGKit: one collection, its share is all of it
+    a = allot(reading, retrieval, collection_keys(); reading_quota)            # RAGWebApps: one collection, its share is all of it
     k = a.collection_share
     author === nothing || ((cti, meta) = (nothing, ""))     # inside an author's output it is not filtered by classification
     mode in modes(s) || throw(ArgumentError(t("core.mode_unavailable"; mode=mode)))
