@@ -188,7 +188,8 @@ ttl_days = 7
 token_in = 0.2                           # per thousand tokens the model reads (its API)
 token_out = 0.8                          # per thousand tokens it writes
 core_second = 0.01                       # per second of a processor core: the price of processing (user, 2026-12-07)
-storage = 0.01                           # per MB kept a day (conversations, files)
+storage = 0.01                           # per MB kept a day (conversations; files, times user_data)
+user_data = 10                           # a user's own files cost this many times: encoding, keeping and scanning them (user, 2026-12-09)
 overhead = 0.05                          # failures and retries, spread over everyone
 
 # Processing is charged by its process cost, not by its time: the seconds of a core of a reference CPU that each
