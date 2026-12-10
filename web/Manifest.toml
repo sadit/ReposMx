@@ -789,7 +789,7 @@ version = "2.11.3"
 
 [[deps.RAGWebApps]]
 deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksDB", "SHA", "Sockets", "TOML", "pandoc_jll"]
-git-tree-sha1 = "8553f767e380e5fce216f9bb53e849a3a8e578b4"
+git-tree-sha1 = "c117d2ec7e20cddbb5f6a95eaacdd4a61cdecbe5"
 repo-rev = "main"
 repo-url = "git@github.com:sadit/RAGWebApps.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"
@@ -860,10 +860,10 @@ version = "0.5.2+0"
 
 [[deps.RocksDB]]
 deps = ["CEnum", "CRC32c", "RocksDB_jll", "SHA", "Serialization", "TOML", "Zstd_jll"]
-git-tree-sha1 = "9e1b31d868cfe5973ed954d38bc5827f8cbfc6af"
+git-tree-sha1 = "a4ad6772f18cf22b09004fa826f96e1f0a833595"
 registries = "General"
 uuid = "ed16a602-456b-4bce-8851-d9cfcf778d34"
-version = "1.1.0"
+version = "1.2.0"
 
 [[deps.RocksDB_jll]]
 deps = ["Artifacts", "Bzip2_jll", "JLLWrappers", "Libdl", "Liburing_jll", "Lz4_jll", "Zlib_jll", "Zstd_jll", "snappy_jll"]
