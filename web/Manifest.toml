@@ -2,7 +2,7 @@
 
 julia_version = "1.13.3"
 manifest_format = "2.1"
-project_hash = "a6953f4c29536d989d495992961c7f7171a70b4b"
+project_hash = "ae421dbf03083d3db1f3c4f9e4638c8ef78b5053"
 
 [[deps.AbstractTrees]]
 git-tree-sha1 = "2d9c9a55f9c93e8887ad391fbae72f8ef55e1177"
@@ -782,7 +782,9 @@ version = "2.11.3"
 
 [[deps.RAGWebApps]]
 deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksDB", "SHA", "SimilaritySearchEngine", "Sockets", "TOML", "pandoc_jll"]
-path = "../../RAGWebApps"
+git-tree-sha1 = "39ba641ca26d9aa319fcda9abbdd1fab0c455953"
+repo-rev = "store"
+repo-url = "git@github.com:sadit/RAGWebApps.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"
 version = "0.1.0"
 
