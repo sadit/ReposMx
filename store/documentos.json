@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "document": {
+      "repo": {"type": "string", "required": true},
+      "type": "string",
+      "date": "string",
+      "year": "integer",
+      "language": "string",
+      "publisher": "string",
+      "subject": "string",
+      "description": "string",
+      "conclusions": "string",
+      "creator": "string",
+      "contributor": "string",
+      "creators": "strings",
+      "contributors": "strings",
+      "keywords": "strings",
+      "areas": "strings",
+      "campos": "strings",
+      "disciplinas": "strings",
+      "metadisciplinas": "strings",
+      "has_fulltext": "boolean",
+      "reference_count": "integer"
+    }
+  },
+  "facets": {
+    "repo": "repo",
+    "area": "areas",
+    "campo": "campos",
+    "disciplina": "disciplinas",
+    "metadisciplina": "metadisciplinas"
+  },
+  "derived": {},
+  "recipe": {"text": 1.0}
+}

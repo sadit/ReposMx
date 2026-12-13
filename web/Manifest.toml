@@ -2,7 +2,7 @@
 
 julia_version = "1.13.3"
 manifest_format = "2.1"
-project_hash = "8bc00d73f10eaf66f6862376763a7a1043f61396"
+project_hash = "a6953f4c29536d989d495992961c7f7171a70b4b"
 
 [[deps.AbstractTrees]]
 git-tree-sha1 = "2d9c9a55f9c93e8887ad391fbae72f8ef55e1177"
@@ -133,17 +133,6 @@ registries = "General"
 uuid = "38540f10-b2f7-11e9-35d8-d573e4eb0ff2"
 version = "0.2.14"
 
-[[deps.Compat]]
-deps = ["TOML", "UUIDs"]
-git-tree-sha1 = "9d8a54ce4b17aa5bdce0ea5c34bc5e7c340d16ad"
-registries = "General"
-uuid = "34da2185-b29b-5c13-b0c7-acf172513d20"
-version = "4.18.1"
-weakdeps = ["Dates", "LinearAlgebra"]
-
-    [deps.Compat.extensions]
-    CompatLinearAlgebraExt = "LinearAlgebra"
-
 [[deps.CompilerSupportLibraries_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "e66e0078-7015-5450-92f7-15fbd957f2ae"
@@ -182,11 +171,11 @@ uuid = "9a962f9c-6df0-11e9-0e5d-c546b8b5ee8a"
 version = "1.16.0"
 
 [[deps.DataStructures]]
-deps = ["Compat", "InteractiveUtils", "OrderedCollections"]
-git-tree-sha1 = "4e1fe97fdaed23e9dc21d4d664bea76b65fc50a0"
+deps = ["OrderedCollections"]
+git-tree-sha1 = "50fc132ca085b05b7e09fe54447adc179c96df41"
 registries = "General"
 uuid = "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8"
-version = "0.18.22"
+version = "0.19.7"
 
 [[deps.Dates]]
 deps = ["Printf"]
@@ -222,10 +211,10 @@ version = "1.11.0"
 
 [[deps.Distributions]]
 deps = ["AliasTables", "FillArrays", "LinearAlgebra", "PDMats", "Printf", "QuadGK", "Random", "Roots", "SpecialFunctions", "Statistics", "StatsAPI", "StatsBase", "StatsFuns"]
-git-tree-sha1 = "dd1b020fc5b1326f310510244d72c10e4eacd0e5"
+git-tree-sha1 = "ab2651d60613fd4d0f0a2fdf8ce25a6c832762be"
 registries = "General"
 uuid = "31c24e10-a181-5473-b8eb-7969acd0382f"
-version = "0.25.135"
+version = "0.25.136"
 
     [deps.Distributions.extensions]
     DistributionsChainRulesCoreExt = "ChainRulesCore"
@@ -309,10 +298,10 @@ version = "2.15.0+0"
 
 [[deps.Gamma]]
 deps = ["LogExpFunctions"]
-git-tree-sha1 = "462ab5e6578928370f632705e96af82f6c1c09a1"
+git-tree-sha1 = "03533a5f60c8592bc2c9d116350a3625d74dadc1"
 registries = "General"
 uuid = "a0844989-3bd2-4988-8bea-c9407ab0941b"
-version = "1.2.1"
+version = "1.2.2"
 
 [[deps.GettextRuntime_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl", "Libiconv_jll"]
@@ -330,10 +319,10 @@ version = "2.90.2+0"
 
 [[deps.HTTP]]
 deps = ["Base64", "CodecZlib", "Dates", "EnumX", "Logging", "PrecompileTools", "Random", "Reseau", "SHA", "TranscodingStreams", "URIs", "UUIDs", "Zlib_jll"]
-git-tree-sha1 = "48d59dc5887b523cc3c6d388f3ce79e51b67cc48"
+git-tree-sha1 = "1dadb5219f16dcca04c9eff1191f52dab9f1b882"
 registries = "General"
 uuid = "cd3eb016-35fb-5094-929b-558a96fad6f3"
-version = "2.16.0"
+version = "2.17.1"
 
 [[deps.HypergeometricFunctions]]
 deps = ["Gamma", "LinearAlgebra"]
@@ -427,11 +416,11 @@ uuid = "ac6e5ff7-fb65-4e79-a425-ec3bc9c03011"
 version = "1.12.0"
 
 [[deps.LERC_jll]]
-deps = ["Artifacts", "JLLWrappers", "Libdl"]
-git-tree-sha1 = "6d7c65411dda4bfa0beb7490476122b4f805cf31"
+deps = ["Artifacts", "LazyJLLWrappers", "Libdl"]
+git-tree-sha1 = "ecb9fa57cbe5b2be60d908c00825e1c725ecfe35"
 registries = "General"
 uuid = "88015f11-f218-50d7-93a8-a6af411a945d"
-version = "4.3.0+0"
+version = "4.3.1"
 
 [[deps.LLVMOpenMP_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]
@@ -582,10 +571,10 @@ uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
 version = "1.1.0"
 
 [[deps.MacroTools]]
-git-tree-sha1 = "1e0228a030642014fe5cfe68c2c0a818f9e3f522"
+git-tree-sha1 = "8411b920f59d8c0e5bab56748e0619275dc13bbb"
 registries = "General"
 uuid = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
-version = "0.5.16"
+version = "0.5.17"
 
 [[deps.Markdown]]
 deps = ["Base64", "JuliaSyntaxHighlighting", "StyledStrings"]
@@ -648,17 +637,17 @@ uuid = "efe28fd5-8261-553b-a9e1-b2916fc3738e"
 version = "0.5.6+0"
 
 [[deps.OrderedCollections]]
-git-tree-sha1 = "94ba93778373a53bfd5a0caaf7d809c445292ff4"
+git-tree-sha1 = "b079a6affebde167dad8ffe0d670b53917fbcb68"
 registries = "General"
 uuid = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
-version = "1.8.2"
+version = "2.0.3"
 
 [[deps.Oxygen]]
-deps = ["Base64", "DataStructures", "Dates", "HTTP", "JSON", "LRUCache", "Logging", "MIMEs", "Reexport", "RelocatableFolders", "Sockets", "Statistics", "StructTypes", "URIs"]
-git-tree-sha1 = "bcce473f26f4d2243d211a48662672df972e5b71"
+deps = ["Base64", "DataStructures", "Dates", "HTTP", "JSON", "LRUCache", "Logging", "MIMEs", "Reexport", "RelocatableFolders", "Sockets", "Statistics", "StructTypes", "URIs", "UUIDs"]
+git-tree-sha1 = "3b2b0d87681f345fc4017e99a56f5ac901bf9b64"
 registries = "General"
 uuid = "df9a0d86-3283-4920-82dc-4555fc0d1d8b"
-version = "1.11.0"
+version = "1.12.0"
 
     [deps.Oxygen.extensions]
     BonitoExt = "Bonito"
@@ -692,10 +681,14 @@ version = "0.1.16"
 
 [[deps.PDMats]]
 deps = ["LinearAlgebra", "SparseArrays", "SuiteSparse"]
-git-tree-sha1 = "f07c06228a1c670ae4c87d1276b92c7c597fdda0"
+git-tree-sha1 = "123266c25174ef6c8d4718920abc206452cf8de6"
 registries = "General"
 uuid = "90014a1f-27ba-587c-ab20-58faa44d9150"
-version = "0.11.35"
+version = "0.11.41"
+weakdeps = ["StatsBase"]
+
+    [deps.PDMats.extensions]
+    StatsBaseExt = "StatsBase"
 
 [[deps.Parsers]]
 deps = ["Dates", "PrecompileTools", "UUIDs"]
@@ -788,10 +781,8 @@ version = "2.11.3"
     Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 
 [[deps.RAGWebApps]]
-deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksDB", "SHA", "Sockets", "TOML", "pandoc_jll"]
-git-tree-sha1 = "c117d2ec7e20cddbb5f6a95eaacdd4a61cdecbe5"
-repo-rev = "main"
-repo-url = "git@github.com:sadit/RAGWebApps.git"
+deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksDB", "SHA", "SimilaritySearchEngine", "Sockets", "TOML", "pandoc_jll"]
+path = "../../RAGWebApps"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"
 version = "0.1.0"
 
@@ -832,17 +823,17 @@ uuid = "b7f9d8a1-4321-4f12-9876-123456789abc"
 version = "0.2.0"
 
 [[deps.ReposMxWeb]]
-deps = ["Dates", "HTTP", "JSON", "Oxygen", "RAGWebApps", "ReposMx", "SimilaritySearch", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
+deps = ["Dates", "HTTP", "JSON", "Oxygen", "RAGWebApps", "ReposMx", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
 path = "."
 uuid = "5d0c8f1e-7a42-4b6e-9c1d-3f2a8e6b9d47"
 version = "0.1.0"
 
 [[deps.Reseau]]
 deps = ["NetworkOptions", "OpenSSL_jll", "PrecompileTools", "Random", "SHA"]
-git-tree-sha1 = "e3f752800e2037f4dfca55034679ccf4a41a3374"
+git-tree-sha1 = "3c0e6b275d112195668a5abd2d97093f9e0b1757"
 registries = "General"
 uuid = "802f3686-a58f-41ce-bb0c-3c43c75bba36"
-version = "1.7.1"
+version = "1.7.2"
 
 [[deps.Rmath]]
 deps = ["Random", "Rmath_jll"]
@@ -860,10 +851,10 @@ version = "0.5.2+0"
 
 [[deps.RocksDB]]
 deps = ["CEnum", "CRC32c", "RocksDB_jll", "SHA", "Serialization", "TOML", "Zstd_jll"]
-git-tree-sha1 = "a4ad6772f18cf22b09004fa826f96e1f0a833595"
+git-tree-sha1 = "aae49a7e8cb39dfb2f16e75a32413bdc512055eb"
 registries = "General"
 uuid = "ed16a602-456b-4bce-8851-d9cfcf778d34"
-version = "1.2.0"
+version = "1.2.1"
 
 [[deps.RocksDB_jll]]
 deps = ["Artifacts", "Bzip2_jll", "JLLWrappers", "Libdl", "Liburing_jll", "Lz4_jll", "Zlib_jll", "Zstd_jll", "snappy_jll"]
@@ -881,10 +872,10 @@ version = "0.3.3"
 
 [[deps.Roots]]
 deps = ["Accessors", "CommonSolve", "Printf"]
-git-tree-sha1 = "2c8f6d5798bbb31b65d2ef65e660ab7fc00f7683"
+git-tree-sha1 = "527efb2e4173311676bf3b2d603ba88d9f0f19c0"
 registries = "General"
 uuid = "f2b01f46-fcfa-551c-844a-d8ac1e96c665"
-version = "3.0.15"
+version = "3.0.16"
 
     [deps.Roots.extensions]
     RootsChainRulesCoreExt = "ChainRulesCore"
@@ -922,9 +913,10 @@ version = "1.3.0"
 
 [[deps.SearchModels]]
 deps = ["Distributed", "Random", "StatsBase"]
-path = "../../../Research/SearchModels.jl"
+git-tree-sha1 = "7e6597058f3d5c5bc67ca42ba6d8f10812aea66a"
+registries = "General"
 uuid = "0e966ebe-b704-4a65-8279-db954bfe5da0"
-version = "0.5.0"
+version = "0.5.1"
 
 [[deps.Serialization]]
 uuid = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
@@ -939,12 +931,12 @@ uuid = "053f045d-5466-53fd-b400-a066f88fe02a"
 version = "1.6.12"
 
 [[deps.SimilaritySearchEngine]]
-deps = ["Dates", "JSON", "PrecompileTools", "Random", "RocksDB", "SimilaritySearch", "SparseArrays", "TextSearch"]
-git-tree-sha1 = "c7c52a84ebb93add2b852d0f5a4f440f4322f766"
-repo-rev = "master"
-repo-url = "https://github.com/sadit/SimilaritySearchEngine.jl"
+deps = ["Dates", "JSON", "PrecompileTools", "Random", "RocksDB", "Serialization", "SimilaritySearch", "SparseArrays", "TextSearch"]
+git-tree-sha1 = "28067b105f4a7b0faa240df310837c8298d276a8"
+repo-rev = "dev-0.3"
+repo-url = "https://github.com/sadit/SimilaritySearchEngine.jl.git"
 uuid = "727cb942-cf72-4dec-85ff-a934ba36de1c"
-version = "0.2.0"
+version = "0.4.0"
 
 [[deps.Sockets]]
 uuid = "6462fe0b-24de-5631-8697-dd941f90decc"
@@ -994,11 +986,11 @@ uuid = "82ae8749-77ed-4fe6-ae5f-f523153014b0"
 version = "1.8.0"
 
 [[deps.StatsBase]]
-deps = ["DataAPI", "DataStructures", "LinearAlgebra", "Missings", "Printf", "Random", "SortingAlgorithms", "SparseArrays", "Statistics", "StatsAPI"]
-git-tree-sha1 = "8cbbc098554648c84f79a463c9ff0fd277144b6c"
+deps = ["AliasTables", "DataAPI", "DataStructures", "IrrationalConstants", "LinearAlgebra", "LogExpFunctions", "Missings", "Printf", "Random", "SortingAlgorithms", "SparseArrays", "Statistics", "StatsAPI"]
+git-tree-sha1 = "85faad09701372d7cbd37f3d1acdc06986d495dc"
 registries = "General"
 uuid = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
-version = "0.33.10"
+version = "0.34.14"
 
 [[deps.StatsFuns]]
 deps = ["HypergeometricFunctions", "IrrationalConstants", "LogExpFunctions", "Reexport", "Rmath", "SpecialFunctions"]
@@ -1106,10 +1098,10 @@ version = "1.11.0"
 
 [[deps.XML2_jll]]
 deps = ["Artifacts", "LazyJLLWrappers", "Libdl", "Libiconv_jll", "Zlib_jll"]
-git-tree-sha1 = "1ee3caf112642386dc29e642a41353c1e36e6382"
+git-tree-sha1 = "23e76d5b9bfd8d95f4b33eab4ce964e724ce8534"
 registries = "General"
 uuid = "02c8fc9c-b97f-50b9-bbe4-9be30ff0a78a"
-version = "2.15.5"
+version = "2.15.6"
 
 [[deps.XZ_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]

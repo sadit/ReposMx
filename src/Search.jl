@@ -22,11 +22,17 @@ export query_index, search_authors, find_similar_authors_by_profile, find_simila
        get_document, informative_tokens, SearchEngine
 
 """
-    SearchEngine(; index_dir=DEFAULT_INDEX_DIR, data_dir=DEFAULT_DATA_DIR)
+    SearchEngine(; index_dir=DEFAULT_INDEX_DIR, data_dir=DEFAULT_DATA_DIR, db_dir=joinpath(data_dir, "rocksdb"),
+                 document=key -> nothing)
 
 The four text indices (`EngineIndex`), opened read-only, and the RocksDB of ReposMx. A field is
 `nothing` when that part has not been built. `docs_content` is opened here; the other three are
 opened by the first query that needs them (`ensure_authors_loaded!`, `ensure_docs_refs_loaded!`).
+
+`document` gives the metadata of a document by its key (`"<repo>:<id>"`, [`doc_key_of`](@ref)) as a `Dict` with
+the fields of a corpus record (`id`, `repo`, `title`, `liga`, `creator`, `date`, `description`, `keywords`, `type`,
+`year`…), or `nothing`: since the engine 0.3 an item keeps no `meta`, and the documents are the corpus's
+(RAGWebApps.Store). Without it, a search finds documents but gives none of their metadata.
 """
 mutable struct SearchEngine
     db::Union{Database, Nothing}
@@ -37,13 +43,15 @@ mutable struct SearchEngine
     index_dir::String
     data_dir::String
     stats_cache::Dict{Union{String, Nothing}, Dict{String, Any}}
+    document::Function
 
-    function SearchEngine(; index_dir=DEFAULT_INDEX_DIR, data_dir=DEFAULT_DATA_DIR)
-        db_path = joinpath(data_dir, "rocksdb")
+    function SearchEngine(; index_dir=DEFAULT_INDEX_DIR, data_dir=DEFAULT_DATA_DIR, db_dir=joinpath(data_dir, "rocksdb"),
+                          document::Function=key -> nothing)
+        db_path = String(db_dir)
         db = @time "open_database" (isdir(db_path) ? open_database(db_path; read_only=true) : nothing)
         docs = @time "open docs_content" open_index(index_dir, DOCS_CONTENT)
         new(db, docs, nothing, nothing, nothing, String(index_dir), String(data_dir),
-            Dict{Union{String, Nothing}, Dict{String, Any}}())
+            Dict{Union{String, Nothing}, Dict{String, Any}}(), document)
     end
 end
 
@@ -73,36 +81,35 @@ end
 """
     get_document(engine::SearchEngine, repo, doc_id) -> Union{Dict{String,Any},Nothing}
 
-The metadata of a document, read from the `meta` of `docs_content`. `nothing` when the index is
-not built or holds no such document.
+The metadata of a document, from the engine's `document` function (the corpus). `nothing` when it does not
+have that document.
 """
-function get_document(engine::SearchEngine, repo::AbstractString, doc_id::AbstractString)
-    engine.docs === nothing && return nothing
-    items = SSE.fetch_items(engine.docs, [doc_key_of(repo, doc_id)])
-    return isempty(items) ? nothing : first(items).meta
-end
+get_document(engine::SearchEngine, repo::AbstractString, doc_id::AbstractString) = engine.document(doc_key_of(repo, doc_id))
 
 """
-    _hit_meta(h, hit) -> Union{Dict{String,Any},Nothing}
+    _hit_meta(engine, hit) -> Union{Dict{String,Any},Nothing}
 
-The `meta` of a search result of the project `h`, read by its internal id.
+The metadata of the document of a search result of `docs_content` or `docs_refs`, whose `doc_id` is the
+document's key: from the engine's `document` function.
 """
-_hit_meta(h::SSE.EmbeddedEngine, hit::SSE.SearchResult) = SSE.get_meta(h.project, hit._id; lazy=false)
+_hit_meta(engine::SearchEngine, hit::SSE.SearchResult) = hit.doc_id === nothing ? nothing : engine.document(String(hit.doc_id))
 
 """
-    _partition(repo) -> Union{String,Nothing}
+    _partition(field, repo) -> Union{String,Nothing}
 
-The partition a repository filter names, or `nothing` for no filter.
+The partition follower a repository filter names (`repo=unam` in the document projects, `repos=unam` in the
+author projects), or `nothing` for no filter.
 """
-_partition(repo) = (repo === nothing || isempty(repo)) ? nothing : String(repo)
+_partition(field, repo) = (repo === nothing || isempty(repo)) ? nothing : string(field, "=", repo)
 
 """
     _ftsearch(h, query, k; partition, policy, filter) -> Vector{SearchResult}
 
 `ftsearch` with the two rules ReposMx needs on top of it:
 
-- A repository the partition table does not hold has no documents or authors, so it answers
-  no results, as before the engine. `UnknownPartition` is caught only for that reason.
+- `partition` is a view of a partition follower (`"repo=unam"`). A repository the follower does not
+  hold has no documents or authors, so it answers no results, as before the engine.
+  `UnknownPartition` is caught only for that reason.
 - With a `filter`, the candidate budget starts at `8k` and grows 4 times while the page is short
   and the engine reports that the budget stopped the search (`SearchStats.candidates`). The
   results are then those of the unbounded filtered search.
@@ -110,11 +117,12 @@ _partition(repo) = (repo === nothing || isempty(repo)) ? nothing : String(repo)
 function _ftsearch(h::SSE.EmbeddedEngine, query, k::Int; partition::Union{Nothing,String},
                    policy::QueryPolicy, filter)
     try
-        filter === nothing && return SSE.ftsearch(h, query, k; partition, policy)
+        v = partition === nothing ? h : SSE.open_follower(h, partition)
+        filter === nothing && return SSE.ftsearch(v, query, k; policy)
         stats = SSE.SearchStats()
         budget = 8k
         while true
-            hits = SSE.ftsearch(h, query, k; partition, policy, filter, candidates=budget, stats)
+            hits = SSE.ftsearch(v, query, k; policy, filter, candidates=budget, stats)
             (length(hits) >= k || stats.candidates < budget) && return hits
             budget *= 4
         end
@@ -127,23 +135,22 @@ end
 """
     _document_filter(; keyword, doc_type, year_min, year_max) -> Union{Function,Nothing}
 
-The predicate over the `meta` of a document for the filters of `query_index`, or `nothing`
-when no filter is given. The type and the keyword match as substrings without regard to case.
-A year range keeps only documents whose `meta["year"]` is known and inside the range.
+The predicate over the keywords of an item of `docs_content` ([`Indexing.doc_keywords`](@ref)) for the filters
+of `query_index`, or `nothing` when no filter is given. The type and the keyword match as substrings without
+regard to case. A year range keeps only documents whose year is known and inside the range.
 """
 function _document_filter(; keyword, doc_type, year_min, year_max)
     kw = (keyword === nothing || isempty(keyword)) ? nothing : lowercase(keyword)
     dt = (doc_type === nothing || isempty(doc_type)) ? nothing : lowercase(doc_type)
     (kw === nothing && dt === nothing && year_min === nothing && year_max === nothing) && return nothing
-    return function (record, meta)
-        meta === nothing && return false
-        dt === nothing || occursin(dt, lowercase(string(get(meta, "type", "")))) || return false
-        if kw !== nothing
-            any(k -> occursin(kw, lowercase(string(k))), get(meta, "keywords", String[])) || return false
-        end
+    values(record, name) = (SubString(k, ncodeunits(name) + 2) for k in record.keywords if startswith(k, name * "="))
+    return function (record)
+        dt === nothing || any(t -> occursin(dt, t), values(record, "type")) || return false
+        kw === nothing || any(k -> occursin(kw, k), values(record, "keyword")) || return false
         if year_min !== nothing || year_max !== nothing
-            y = get(meta, "year", nothing)
-            y === nothing && return false
+            ys = [y for y in (tryparse(Int, v) for v in values(record, "year")) if y !== nothing]
+            isempty(ys) && return false
+            y = first(ys)
             year_min !== nothing && y < year_min && return false
             year_max !== nothing && y > year_max && return false
         end
@@ -186,11 +193,11 @@ function query_index(
     # Peek one extra match beyond the requested page so we know whether a next page exists.
     target = needed + 1
     filter = _document_filter(; keyword, doc_type, year_min, year_max)
-    res = _ftsearch(engine.docs, q, target; partition=_partition(repo), policy=QUERY_POLICY, filter)
+    res = _ftsearch(engine.docs, q, target; partition=_partition("repo", repo), policy=QUERY_POLICY, filter)
 
     hits = Dict{String, Any}[]
     for item in res
-        doc = _hit_meta(engine.docs, item)
+        doc = _hit_meta(engine, item)
         doc === nothing && continue
         title = get(doc, "title", "")
         desc = get(doc, "description", "")
@@ -285,7 +292,7 @@ function search_authors(engine::SearchEngine, author_query::AbstractString; top:
     offset = max(offset, 0)
     needed = offset + top
     target = needed + 1
-    res = _ftsearch(engine.authors_name, author_query, target; partition=_partition(repo),
+    res = _ftsearch(engine.authors_name, author_query, target; partition=_partition("repos", repo),
                     policy=QUERY_POLICY, filter=nothing)
     results = Dict{String, Any}[]
     for item in res
@@ -377,7 +384,7 @@ function find_similar_authors_by_profile(engine::SearchEngine, author_name_or_no
 
     profile_text = "$target_name . $(join(kws, " , ")) . $(join(topics, " \n ")) . $(join(refs, " \n "))"
     tokens = informative_tokens(engine.authors_profile, profile_text; top_k_tokens)
-    res = _ftsearch(engine.authors_profile, tokens, top + 1; partition=_partition(repo),
+    res = _ftsearch(engine.authors_profile, tokens, top + 1; partition=_partition("repos", repo),
                     policy=TOKENS_POLICY, filter=nothing)
 
     results = Dict{String, Any}[]
@@ -494,7 +501,7 @@ function search_references(engine::SearchEngine, query::AbstractString; top::Int
     offset = max(offset, 0)
     needed = offset + top
     target = needed + 1
-    res = _ftsearch(engine.refs, query, target; partition=_partition(repo), policy=QUERY_POLICY, filter=nothing)
+    res = _ftsearch(engine.refs, query, target; partition=_partition("repo", repo), policy=QUERY_POLICY, filter=nothing)
 
     results = Dict{String, Any}[]
     for item in res

@@ -1,0 +1,32 @@
+# A test instance of the demo on the corpus of RAGWebApps.Store (phase E of the common corpus store): its own port, only
+# this machine, a test accounts tree, no usage log, no generator (search only, so no paid API is called). The data are
+# ReposMx's checkout, beside this worktree: the corpus that store/build.jl built, and the index by words and the
+# database that store/index.jl built with the engine 0.4, never the ones in service.
+#
+# Started with: web/serve.sh web/test-store.toml
+
+[server]
+host = "127.0.0.1"
+port = 8812
+threads = 16
+concurrent_searches = 16
+secrets = "../data/test-store/secrets.toml"   # [systems.reposmx] admin_key (mode 600), for the admin routes
+
+[encoder]
+url = "http://127.0.0.1:11434"
+threads = 16
+
+[generators]
+default = ""
+
+[[systems]]
+name = "reposmx"
+app = "ReposMxWeb"
+config = "rag.toml"
+mount = "/reposmx"
+accounts = "../data/test-store/accounts"
+usage_log = ""
+repos = "../../ReposMx/data/repos"
+index = "../../ReposMx/data/store/index"
+database = "../../ReposMx/data/store/rocksdb"
+corpus = "../../ReposMx/data/store/corpus"

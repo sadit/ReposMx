@@ -5,15 +5,17 @@ The four text indices of ReposMx as projects of `SimilaritySearchEngine` (docs/p
 phase 2). Each index is a text project (`TextDocuments` with a `BM25` index), stored under
 `<index_dir>/engine/<name>/`:
 
-| project           | text of each item                         | `doc_id`           | partitions       |
-|-------------------|-------------------------------------------|--------------------|------------------|
-| `docs_content`    | `extract_index_text`                      | `"<repo>:<id>"`    | `repo`           |
-| `docs_refs`       | the texts of the document's references    | `"<repo>:<id>"`    | `repo`           |
-| `authors_name`    | `"<name> . <initials form>"`              | consolidated id    | `repos` (a list) |
-| `authors_profile` | name, keywords, topics, cited references  | consolidated id    | `repos` (a list) |
+| project           | text of each item                         | `doc_id`           | partition followers              |
+|-------------------|-------------------------------------------|--------------------|----------------------------------|
+| `docs_content`    | `extract_index_text`                      | `"<repo>:<id>"`    | `repo`, `area`, `campo`, `disciplina` |
+| `docs_refs`       | the texts of the document's references    | `"<repo>:<id>"`    | `repo`                           |
+| `authors_name`    | `"<name> . <initials form>"`              | consolidated id    | `repos` (a list)                 |
+| `authors_profile` | name, keywords, topics, cited references  | consolidated id    | `repos` (a list)                 |
 
-`docs_content` keeps the metadata of each document in `meta`: it is where ReposMx reads a
-document from. The other three keep only the partition field.
+Since the engine 0.3 an item keeps no `meta`: what a search filters or partitions by goes in its keywords
+(`repo=unam`, `year=2019`, …), and a partition is a follower of one keyword field
+(`open_follower(h, "repo=unam")`). The metadata of a document is the corpus's (RAGWebApps.Store, phase E of the
+common corpus store): a search reads it through the `document` function of `Search.SearchEngine`.
 
 Each project receives its vocabulary as a profile (`BaseProfile`), built here from the
 vocabulary ReposMx fitted for it. The profile has no expansion network, and its tokenizer is the
@@ -110,7 +112,7 @@ end
 The partition followers of the document projects (`docs_content` and the dense `docs_dense`), one per
 level of the CTI classification that the repositories declare (`Corpus.cti_codes`; the catalogs are those
 of SECIHTI, formerly CONACYT): follower name =>
-field of the `meta`. A document is in every partition it names (`disjoint=false`); one without
+keyword field (`areas=…`). A document is in every partition it names (`disjoint=false`); one without
 classification is in none. `open_follower(h, "disciplina=CIENCIA DE LOS ORDENADORES")` restricts a
 search to one value, with the same score as the global search (SimilaritySearchEngine, followers).
 
@@ -123,37 +125,37 @@ const CTI_FOLLOWERS = ["area" => "areas", "campo" => "campos", "disciplina" => "
 """
     create_partition_followers!(h, followers) -> Nothing
 
-Creates on the open, writable project `h` one `PartitionFollower(MetaValue(field); disjoint=false)` per
-`name => field` of `followers`, and closes them.
+Creates on the open, writable project `h` one `PartitionFollower(KeywordField(field); disjoint=false)` per
+`name => field` of `followers` (the items' keywords `field=value`), and closes them.
 """
 function create_partition_followers!(h, followers)
     for (name, field) in followers
-        f = SSE.create_follower(h, name, SSE.PartitionFollower(SSE.MetaValue(field); disjoint=false))
+        f = SSE.create_follower(h, name, SSE.PartitionFollower(SSE.KeywordField(field); disjoint=false))
         SSE.close_follower!(f)
     end
     return nothing
 end
 
 """
-    build_text_project!(workdir, name, profile, texts, doc_ids, metas; partition_by, followers=[]) -> Nothing
+    build_text_project!(workdir, name, profile, texts, doc_ids, keywords; followers=[]) -> Nothing
 
 Creates the project `name` under `workdir`, appends one item per text, and indexes them. Item
-`i` gets the text `texts[i]`, the `doc_id` `doc_ids[i]` and the meta `metas[i]`, so the items of
+`i` gets the text `texts[i]`, the `doc_id` `doc_ids[i]` and the keywords `keywords[i]`, so the items of
 the four projects keep the order of the corpus. An empty text is appended too: it is never
-found, and it keeps item `i` in its place. `followers` (`name => meta field`) are partition followers
-created after indexing ([`create_partition_followers!`](@ref)).
+found, and it keeps item `i` in its place. `followers` (`name => keyword field`) are partition followers
+created after indexing ([`create_partition_followers!`](@ref)). The engine writes no status lines.
 """
 function build_text_project!(workdir::AbstractString, name::AbstractString, profile::TextProfile,
                              texts::AbstractVector{<:AbstractString}, doc_ids::AbstractVector{<:AbstractString},
-                             metas::AbstractVector; partition_by::Union{Nothing,AbstractString}, followers=Pair{String,String}[])
-    length(texts) == length(doc_ids) == length(metas) || error("texts, doc_ids and metas differ in length")
+                             keywords::AbstractVector; followers=Pair{String,String}[])
+    length(texts) == length(doc_ids) == length(keywords) || error("texts, doc_ids and keywords differ in length")
     h = SSE.create_project(workdir, name, SSE.TextDocuments(SSE.BaseProfile(profile); index=SSE.BM25());
-                           partitions=partition_by === nothing ? nothing : SSE.PartitionBy(partition_by))
+                           runtime=SSE.Runtime(; log_io=nothing))
     try
         batch = 50_000
         for sp in 1:batch:length(texts)
             ep = min(sp + batch - 1, length(texts))
-            SSE.append_items!(h, [SSE.TextItem(texts[i]; doc_id=doc_ids[i], meta=metas[i]) for i in sp:ep])
+            SSE.append_items!(h, [SSE.TextItem(texts[i]; doc_id=doc_ids[i], keywords=String.(keywords[i])) for i in sp:ep])
         end
         SSE.index!(h)
         create_partition_followers!(h, followers)
@@ -171,7 +173,7 @@ Opens the project `name` read-only, or returns `nothing` when it has not been bu
 function open_index(index_dir::AbstractString, name::AbstractString)
     workdir = engine_workdir(index_dir)
     isdir(joinpath(workdir, name)) || return nothing
-    return SSE.open_project(workdir, name; read_only=true)
+    return SSE.open_project(workdir, name; read_only=true, runtime=SSE.Runtime(; log_io=nothing))
 end
 
 end # module EngineIndex

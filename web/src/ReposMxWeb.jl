@@ -99,8 +99,11 @@ in this system's `[[systems]]` entry, its mount and folders:
 
 - `usage_log`: the usage log folder (`data/web/usage_log`; `""` to not keep it; a second test instance must use another
   folder or `""`);
-- `repos`: the corpus (`data/repos`); `index`: the index (`data/index`); `metadisciplines`: the metadisciplines
-  (`metadisciplines/`; a folder without them serves without the map);
+- `corpus`: the documents in RAGWebApps.Store (`data/store/corpus`, store/build.jl), with the files of the
+  meta-disciplines (store/build.jl files); without it, search by words only;
+- `index` and `database`: ReposMx's index by words of documents, authors and references (`data/store/index`) and its
+  RocksDB (`data/store/rocksdb`), built with the engine 0.4 by store/index.jl;
+- `repos`: the corpus records (`data/repos`): the list of repositories and the full texts;
 - `show_text` (option, `false`): `true` to show the text of the parts of the full text; by default only that of the
   record is shown.
 
@@ -129,8 +132,9 @@ function start(app)
 
     println("opening the corpus:")
     encoder = Encoder()                          # RAGWebApps: rag.toml [encoder] at server.toml's [encoder] url
-    secs = @elapsed store = open_store(; data_dir=system_path("repos"), index_dir=system_path("index"), encoder,
-                                       metadisciplines_dir=system_path("metadisciplines"))
+    secs = @elapsed store = open_store(; data_dir=system_path("repos"), index_dir=system_path("index"),
+                                       database=system_path("database"), corpus=system_path("corpus"), encoder)
+    atexit(() -> (x = app.service; x === nothing || close_store(x.store)))      # the one in service at exit, after any reopen
     println("corpus opened in ", round(secs; digits=1), " s")
     # what every step names as the versions it ran with (RAGWebApps): the kit, this app, the engine, the models, the prompts
     record_versions!(; app_dir=dirname(@__DIR__), encoder, generator)
@@ -170,7 +174,7 @@ end
 
 "What RAGWebApps needs of this app to serve it (server.toml's `app = \"ReposMxWeb\"`)."
 const RAGWEBAPPS_APP = AppDef(; name="ReposMxWeb", dir=dirname(@__DIR__),
-                          paths=["repos", "index", "metadisciplines"], options=Dict("show_text" => false),
+                          paths=["repos", "index", "database", "corpus"], options=Dict("show_text" => false),
                           load_settings=load_settings!, start, routes, warm_up)
 
 end

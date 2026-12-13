@@ -16,7 +16,7 @@ using ..EngineIndex: DOCS_CONTENT, DOCS_REFS, AUTHORS_NAME, AUTHORS_PROFILE, eng
 using ..AuthorConsolidation: build_and_persist, load_all, AUTHOR_NAME_CONFIG, assign_raw_ids
 using ..AuthorGrouping: group_authors
 
-export build_search_index, rebuild_authors_index, reindex_references, doc_meta,
+export build_search_index, rebuild_authors_index, reindex_references, doc_keywords, doc_year,
        search_document_in_depth, extract_index_text
 
 # Minimum document frequency for a token to survive in the docs_refs vocabulary. Measured on
@@ -169,30 +169,47 @@ function _collect_documents(; data_dir=DEFAULT_DATA_DIR, repos::Union{Vector{Str
 end
 
 """
-    doc_meta(doc) -> Dict{String,Any}
+    doc_year(doc) -> Union{Int,Nothing}
 
-The `meta` of a document in the `docs_content` project: the fields `_collect_documents` keeps,
-plus `year`, the first year between 1900 and 2099 found in `date` (an `Int`, or `nothing`). The
-year filter of `query_index` compares that integer.
+The first year between 1900 and 2099 found in the `date` of a document, or `nothing`.
 """
-function doc_meta(doc::AbstractDict)
-    meta = Dict{String,Any}(string(k) => v for (k, v) in doc)
-    m = match(r"\b(19\d\d|20\d\d)\b", string(get(doc, "date", "")))
-    meta["year"] = m === nothing ? nothing : parse(Int, m.match)
-    return meta
+doc_year(doc::AbstractDict) = (m = match(r"\b(19\d\d|20\d\d)\b", string(get(doc, "date", ""))); m === nothing ? nothing : parse(Int, m.match))
+
+# A value of a keyword: without `=`, which separates the name from the value, and without surrounding spaces.
+_kwvalue(x) = replace(strip(string(x)), "=" => " ")
+
+"""
+    doc_keywords(doc) -> Vector{String}
+
+The keywords of a document in the `docs_content` project (the engine 0.3 and later keep no `meta`): its
+repository (`repo=`), the levels of its CTI classification (`areas=`, `campos=`, `disciplinas=`), and what
+the filters of `query_index` compare: its type and its keywords in lower case (`type=`, `keyword=`) and its
+year (`year=`, [`doc_year`](@ref)). The metadata of a document is the corpus's (RAGWebApps.Store).
+"""
+function doc_keywords(doc::AbstractDict)
+    kws = String["repo=" * _kwvalue(doc["repo"])]
+    for field in ("areas", "campos", "disciplinas")
+        v = get(doc, field, nothing)
+        v isa AbstractVector && append!(kws, ["$field=" * _kwvalue(x) for x in v if !isempty(strip(string(x)))])
+    end
+    t = strip(string(something(get(doc, "type", ""), "")))
+    isempty(t) || push!(kws, "type=" * lowercase(_kwvalue(t)))
+    ks = get(doc, "keywords", nothing)
+    ks isa AbstractVector && append!(kws, ["keyword=" * lowercase(_kwvalue(k)) for k in ks if !isempty(strip(string(k)))])
+    y = doc_year(doc)
+    y === nothing || push!(kws, "year=$y")
+    return unique!(kws)
 end
 
 """
-    _repos_meta(profile) -> Dict{String,Any}
+    _repos_keywords(profile) -> Vector{String}
 
-The `meta` of an author in the two author projects: the repositories where the author has
-documents, which is their partition field. An author without repositories belongs to no
+The keywords of an author in the two author projects: the repositories where the author has
+documents (`repos=`), which is their partition follower. An author without repositories belongs to no
 partition.
 """
-function _repos_meta(profile::AbstractDict)
-    repos = String[string(r) for r in get(profile, "repos", String[]) if !isempty(string(r))]
-    return isempty(repos) ? Dict{String,Any}() : Dict{String,Any}("repos" => repos)
-end
+_repos_keywords(profile::AbstractDict) =
+    String["repos=" * _kwvalue(r) for r in get(profile, "repos", String[]) if !isempty(strip(string(r)))]
 
 """
     _replace_dir!(target, built) -> Nothing
@@ -377,13 +394,13 @@ documents: `authors_profile` is tokenized with its `TextConfig`, lemmas included
 """
 function _build_author_projects!(workdir::AbstractString, consolidated::AbstractVector, profile::TextProfile)
     cids = String[a["consolidated_id"] for a in consolidated]
-    metas = [_repos_meta(a) for a in consolidated]
+    keywords = [_repos_keywords(a) for a in consolidated]
 
     println("Building BM25 for Authors by Name..."); flush(stdout)
     names = String["$(a["name"]) . $(a["name_initials_form"])" for a in consolidated]
     name_voc = Vocabulary(AUTHOR_NAME_CONFIG, names)
-    build_text_project!(workdir, AUTHORS_NAME, index_profile(name_voc, nothing), names, cids, metas;
-                        partition_by="repos")
+    build_text_project!(workdir, AUTHORS_NAME, index_profile(name_voc, nothing), names, cids, keywords;
+                        followers=["repos" => "repos"])
 
     println("Building BM25 for Authors by Semantic Profile & References..."); flush(stdout)
     texts = String[
@@ -393,8 +410,8 @@ function _build_author_projects!(workdir::AbstractString, consolidated::Abstract
     voc_full = Vocabulary(profile.model.voc.textconfig, texts)
     voc = filter_tokens(t -> t.ndocs >= AUTHORS_PROFILE_MIN_NDOCS, voc_full)
     println("  authors_profile vocabulary pruned by min_ndocs=$AUTHORS_PROFILE_MIN_NDOCS: $(vocsize(voc_full)) -> $(vocsize(voc)) tokens")
-    build_text_project!(workdir, AUTHORS_PROFILE, index_profile(voc, profile), texts, cids, metas;
-                        partition_by="repos")
+    build_text_project!(workdir, AUTHORS_PROFILE, index_profile(voc, profile), texts, cids, keywords;
+                        followers=["repos" => "repos"])
     return nothing
 end
 
@@ -412,12 +429,13 @@ not `docs_content`/`docs_refs`, which is the expensive part of `build_search_ind
 the whole document corpus). Meant to be re-run after editing `author_overrides.toml`: overrides
 only change grouping, and grouping only affects these two indices. Requires that
 `build_search_index` has already run at least once: it reuses the refitted profile saved under
-`<index_dir>/profile`, and it writes into the existing RocksDB of ReposMx. The two projects are
+`<index_dir>/profile`, and it writes into the existing RocksDB of ReposMx (`db_dir`). The two projects are
 built in a separate directory and replace the previous ones at the end.
 """
 function rebuild_authors_index(;
     data_dir=DEFAULT_DATA_DIR,
     index_dir=DEFAULT_INDEX_DIR,
+    db_dir::AbstractString=joinpath(data_dir, "rocksdb"),
     repos::Union{Vector{String}, Nothing}=nothing,
     max_docs::Union{Int, Nothing}=nothing
 )
@@ -439,7 +457,7 @@ function rebuild_authors_index(;
     building = workdir * ".authors"
     rm(building; recursive=true, force=true)
     mkpath(building)
-    db = open_database(joinpath(data_dir, "rocksdb"); create_if_missing=true)
+    db = open_database(db_dir; create_if_missing=true)
     rdb = rocksdb_handle(db)
     n_groups = 0
     try
@@ -461,14 +479,15 @@ function rebuild_authors_index(;
 end
 
 """
-    build_search_index(; data_dir=DEFAULT_DATA_DIR, index_dir=DEFAULT_INDEX_DIR, repos=nothing,
-                         max_docs=nothing, reuse_authors=false)
+    build_search_index(; data_dir=DEFAULT_DATA_DIR, index_dir=DEFAULT_INDEX_DIR, db_dir=joinpath(data_dir, "rocksdb"),
+                         repos=nothing, max_docs=nothing, reuse_authors=false)
 
 Builds the four text indices as `SimilaritySearchEngine` projects under
-`<index_dir>/engine/` (see `EngineIndex`), and the RocksDB of ReposMx under
-`<data_dir>/rocksdb`: raw and consolidated author profiles, author-document and coauthor links,
-references, topics and statistics. The documents themselves are stored in the `meta` of
-`docs_content`.
+`<index_dir>/engine/` (see `EngineIndex`), and the RocksDB of ReposMx under `db_dir`
+(`<data_dir>/rocksdb` by default): raw and consolidated author profiles, author-document and coauthor links,
+references, topics and statistics. The documents themselves, with their metadata, are the corpus's
+(RAGWebApps.Store, `store/export.jl`); an item of `docs_content` keeps only its keywords
+([`doc_keywords`](@ref)). Another `index_dir` and `db_dir` build beside the ones in service.
 
 Both are built from scratch in new directories, which replace the previous ones at the end. A
 failure leaves the previous index and database in place. Building from scratch also means that
@@ -481,6 +500,7 @@ grouping the raw profiles again (see `_consolidated_profiles!`).
 function build_search_index(;
     data_dir=DEFAULT_DATA_DIR,
     index_dir=DEFAULT_INDEX_DIR,
+    db_dir::AbstractString=joinpath(data_dir, "rocksdb"),
     repos::Union{Vector{String}, Nothing}=nothing,
     max_docs::Union{Int, Nothing}=nothing,
     reuse_authors::Bool=false
@@ -498,7 +518,7 @@ function build_search_index(;
 
     workdir = engine_workdir(index_dir)
     building = workdir * ".building"
-    db_path = joinpath(data_dir, "rocksdb")
+    db_path = String(db_dir)
     db_building = db_path * ".building"
     rm(building; recursive=true, force=true)
     rm(db_building; recursive=true, force=true)
@@ -520,14 +540,14 @@ function build_search_index(;
         println("  docs_content vocabulary pruned by min_ndocs=$DOCS_CONTENT_MIN_NDOCS: $(vocsize(refitted.model.voc)) -> $(vocsize(content_voc)) tokens")
         println("Building BM25 for Documents by Content ($(vocsize(content_voc)) tokens)..."); flush(stdout)
         build_text_project!(building, DOCS_CONTENT, index_profile(content_voc, refitted), docs_content_texts,
-                            keys, [doc_meta(d) for d in all_docs]; partition_by="repo", followers=CTI_FOLLOWERS)
+                            keys, [doc_keywords(d) for d in all_docs]; followers=["repo" => "repo"; CTI_FOLLOWERS])
 
         println("Building BM25 for Documents by References..."); flush(stdout)
         refs_voc_full = Vocabulary(refitted.model.voc.textconfig, docs_refs_texts)
         refs_voc = filter_tokens(t -> t.ndocs >= DOCS_REFS_MIN_NDOCS, refs_voc_full)
         println("  docs_refs vocabulary pruned by min_ndocs=$DOCS_REFS_MIN_NDOCS: $(vocsize(refs_voc_full)) -> $(vocsize(refs_voc)) tokens")
         build_text_project!(building, DOCS_REFS, index_profile(refs_voc, refitted), docs_refs_texts, keys,
-                            [Dict{String,Any}("repo" => r) for (r, _) in doc_keys]; partition_by="repo")
+                            [["repo=" * _kwvalue(r)] for (r, _) in doc_keys]; followers=["repo" => "repo"])
 
         consolidated = _consolidated_profiles!(db, rdb, authors_data, raw_id_of, index_dir; reuse_authors)
         _build_author_projects!(building, consolidated, refitted)
