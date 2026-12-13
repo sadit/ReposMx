@@ -25,7 +25,7 @@ ZipArchives = "49080126-0e18-4c2a-b176-c102e4b3760c"
 
 [sources]
 SimilaritySearch = {rev = "main", url = "https://github.com/sadit/SimilaritySearch.jl"}
-SimilaritySearchEngine = {rev = "dev-0.3", url = "https://github.com/sadit/SimilaritySearchEngine.jl.git"}
+SimilaritySearchEngine = {rev = "master", url = "https://github.com/sadit/SimilaritySearchEngine.jl"}
 
 [compat]
 HTTP = "2"
