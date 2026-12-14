@@ -782,7 +782,7 @@ version = "2.11.3"
 
 [[deps.RAGWebApps]]
 deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksDB", "SHA", "SimilaritySearchEngine", "Sockets", "TOML", "pandoc_jll"]
-git-tree-sha1 = "9d38c3b065c2ffb0a59717d41c500f8666865a53"
+git-tree-sha1 = "b81ab4e9534d7fef6c919d71a41029d522be0018"
 repo-rev = "main"
 repo-url = "git@github.com:sadit/RAGWebApps.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"

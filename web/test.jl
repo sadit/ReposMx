@@ -5,6 +5,8 @@
 # (`k`, now `reading` or `list_size`) and that what a visitor types comes out escaped. The written answer is not asked
 # for (each answer is a call to the external API): the page only has to bring its box and its stream.
 # Usage: julia +1.13 --project=web web/test.jl [http://127.0.0.1:8790/reposmx] [rag.toml]
+#   With accounts on, the written answer needs an identity: RAGWEBAPPS_TEST_ACCOUNT=<a TOML with the test account's key,
+#   mode 600> (the shared server's: Portero-Demos/servidor/data/test-account.toml). Without it the test creates no guest.
 #   rag.toml: the one the instance serves (server.toml [[systems]] config), if not this folder's
 using HTTP, JSON, URIs
 using RAGWebApps.HTTPChecks
@@ -41,7 +43,7 @@ r = get_("/search?q=" * escapeuri("agua potable"); redirect=false)
 loc = HTTP.header(r.headers, "Location", "")
 check(r.status == 303 && occursin("conv=", loc), "a question without htmx sends to the page of its conversation")
 if !isempty(loc)
-    c = body(HTTP.get(startswith(loc, "http") ? loc : replace(BASE, r"(^https?://[^/]+).*" => s"\1") * loc; status_exception=false))
+    c = body(HTTP.get(startswith(loc, "http") ? loc : replace(BASE, r"(^https?://[^/]+).*" => s"\1") * loc, auth(); status_exception=false))
     check(occursin("id=\"p1f1\"", c), "the conversation page shows the sources of the question")
     check(s["generator"] === nothing || (occursin("/answer-stream?conv=", c) && occursin(tr("core.answer.title"), c)),
           "and the box of the written answer with its stream (not opened here)")
