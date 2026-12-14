@@ -14,7 +14,7 @@ phase 2). Each index is a text project (`TextDocuments` with a `BM25` index), st
 
 Since the engine 0.3 an item keeps no `meta`: what a search filters or partitions by goes in its keywords
 (`repo=unam`, `year=2019`, …), and a partition is a follower of one keyword field
-(`open_follower(h, "repo=unam")`). The metadata of a document is the corpus's (RAGWebApps.Store, phase E of the
+(`open_follower(h, "repo=unam")`). The metadata of a document is the corpus's (CorpusStore, phase E of the
 common corpus store): a search reads it through the `document` function of `Search.SearchEngine`.
 
 Each project receives its vocabulary as a profile (`BaseProfile`), built here from the

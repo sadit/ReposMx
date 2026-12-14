@@ -184,7 +184,7 @@ _kwvalue(x) = replace(strip(string(x)), "=" => " ")
 The keywords of a document in the `docs_content` project (the engine 0.3 and later keep no `meta`): its
 repository (`repo=`), the levels of its CTI classification (`areas=`, `campos=`, `disciplinas=`), and what
 the filters of `query_index` compare: its type and its keywords in lower case (`type=`, `keyword=`) and its
-year (`year=`, [`doc_year`](@ref)). The metadata of a document is the corpus's (RAGWebApps.Store).
+year (`year=`, [`doc_year`](@ref)). The metadata of a document is the corpus's (CorpusStore).
 """
 function doc_keywords(doc::AbstractDict)
     kws = String["repo=" * _kwvalue(doc["repo"])]
@@ -486,7 +486,7 @@ Builds the four text indices as `SimilaritySearchEngine` projects under
 `<index_dir>/engine/` (see `EngineIndex`), and the RocksDB of ReposMx under `db_dir`
 (`<data_dir>/rocksdb` by default): raw and consolidated author profiles, author-document and coauthor links,
 references, topics and statistics. The documents themselves, with their metadata, are the corpus's
-(RAGWebApps.Store, `store/export.jl`); an item of `docs_content` keeps only its keywords
+(CorpusStore, `store/export.jl`); an item of `docs_content` keeps only its keywords
 ([`doc_keywords`](@ref)). Another `index_dir` and `db_dir` build beside the ones in service.
 
 Both are built from scratch in new directories, which replace the previous ones at the end. A

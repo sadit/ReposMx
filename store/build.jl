@@ -1,4 +1,4 @@
-# ReposMx's documents built with RAGWebApps.Store, and checked against today's vectors (phase E of the common corpus
+# ReposMx's documents built with CorpusStore, and checked against today's vectors (phase E of the common corpus
 # store; RAGWebApps manual/store.qmd, § Migration):
 #
 #   build    a corpus at <store>/corpus from the documents of store/export.jl (<store>/input) and the vector cache:
@@ -16,14 +16,14 @@
 #
 # Nothing here encodes but the 30 queries. <store> is `store/` beside the index folder (data/store), or --store DIR.
 #
-# Use: julia +1.13.3 --project=<env with ReposMx, RAGWebApps (branch store) and the engine 0.4> -t 16 store/build.jl
+# Use: julia +1.13.3 --project=web (ReposMx, RAGWebApps and CorpusStore) -t 16 store/build.jl
 #        build|control|counts|files [--index DIR] [--store DIR] [--cache DIR] [--ollama URL]
 #   --cache: the vector cache of the machine, common to the RAGs (manual/store.qmd, § Open points, 4); by default the
 #   one that the shared server's server.toml names (`[server] vector_cache`, `vector-cache` beside it), found at
 #   ../Portero-Demos/servidor/server.toml or at $RAGWEBAPPS_SERVER.
 
-using ReposMx, RAGWebApps, JSON, TOML, Dates, HTTP, Mmap, LinearAlgebra
-const S = RAGWebApps.Store
+using ReposMx, RAGWebApps, CorpusStore, JSON, TOML, Dates, HTTP, Mmap, LinearAlgebra
+const S = CorpusStore
 
 const ROOT = dirname(@__DIR__)
 const MODEL = "qwen3-emb-0.6b"

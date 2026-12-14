@@ -99,7 +99,7 @@ in this system's `[[systems]]` entry, its mount and folders:
 
 - `usage_log`: the usage log folder (`data/web/usage_log`; `""` to not keep it; a second test instance must use another
   folder or `""`);
-- `corpus`: the documents in RAGWebApps.Store (`data/store/corpus`, store/build.jl), with the files of the
+- `corpus`: the documents in CorpusStore (`data/store/corpus`, store/build.jl), with the files of the
   meta-disciplines (store/build.jl files); without it, search by words only;
 - `index` and `database`: ReposMx's index by words of documents, authors and references (`data/store/index`) and its
   RocksDB (`data/store/rocksdb`), built with the engine 0.4 by store/index.jl;

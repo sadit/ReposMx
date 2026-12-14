@@ -1,4 +1,4 @@
-# ReposMx's documents as input documents for RAGWebApps.Store (phase E of the common corpus store; RAGWebApps
+# ReposMx's documents as input documents for CorpusStore (phase E of the common corpus store; RAGWebApps
 # manual/store.qmd, § Migration). From the dense export (`<index>/dense/`: unidades.jsonl, textos/, vectores/) and the
 # corpus records (`<data>/repos/<repo>/corpus.jsonl`), it writes:
 #
@@ -17,11 +17,11 @@
 # `fulltext_file`) and the references do not enter: the references stay in ReposMx's database. Each vector is of its
 # text alone, so the collection's recipe is the text.
 #
-# Use: julia +1.13.3 --project=<env with ReposMx, RAGWebApps (branch store) and the engine 0.4> store/export.jl
+# Use: julia +1.13.3 --project=web (ReposMx, RAGWebApps and CorpusStore) store/export.jl
 #        --cache DIR [--data DIR] [--index DIR] [--store DIR]
 
-using ReposMx, RAGWebApps, JSON, Mmap, SHA
-const S = RAGWebApps.Store
+using ReposMx, CorpusStore, JSON, Mmap, SHA
+const S = CorpusStore
 const D = ReposMx.Dense
 
 const MODEL = "qwen3-emb-0.6b"

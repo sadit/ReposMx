@@ -32,7 +32,7 @@ opened by the first query that needs them (`ensure_authors_loaded!`, `ensure_doc
 `document` gives the metadata of a document by its key (`"<repo>:<id>"`, [`doc_key_of`](@ref)) as a `Dict` with
 the fields of a corpus record (`id`, `repo`, `title`, `liga`, `creator`, `date`, `description`, `keywords`, `type`,
 `year`…), or `nothing`: since the engine 0.3 an item keeps no `meta`, and the documents are the corpus's
-(RAGWebApps.Store). Without it, a search finds documents but gives none of their metadata.
+(CorpusStore). Without it, a search finds documents but gives none of their metadata.
 """
 mutable struct SearchEngine
     db::Union{Database, Nothing}

@@ -1,6 +1,6 @@
 # ReposMx's four text indices (docs_content, docs_refs, authors_name, authors_profile) and its RocksDB, built again
 # with the engine 0.4 (phase E of the common corpus store; the user, 2026-12-12: the search by words, the authors and
-# the cited works stay ReposMx's, outside RAGWebApps.Store). An item keeps keywords instead of `meta`
+# the cited works stay ReposMx's, outside CorpusStore). An item keeps keywords instead of `meta`
 # (`Indexing.doc_keywords`), and a document's metadata is the corpus's.
 #
 # It writes beside what the service reads, never over it: <store>/index (the four projects, the profile and the

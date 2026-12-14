@@ -1,4 +1,4 @@
-# The corpus store: the documents in RAGWebApps.Store (the common corpus store, phase E: the collection `documentos`,
+# The corpus store: the documents in CorpusStore (the common corpus store, phase E: the collection `documentos`,
 # each record a document whose units are named by their section, `ficha`, `inicio-1`, `final-2`; with its metadata,
 # its CTI classification and its meta-disciplines as fields and facets, and the app's files of the meta-disciplines),
 # and ReposMx's own index beside it (BM25 of documents, authors and references, and the RocksDB database; the user,
@@ -21,7 +21,7 @@ const Search = ReposMx.Search
 const Dense = ReposMx.Dense
 const EngineIndex = ReposMx.EngineIndex
 const SSE = SimilaritySearchEngine
-const Store = RAGWebApps.Store
+import CorpusStore as Store
 "The collection of the documents in the corpus."
 const DOCUMENTS = "documentos"
 "The units a document can have, by their names (store/export.jl: the record, and up to 3 parts of the start and 3 of the end)."
@@ -71,7 +71,7 @@ cti_level_name(level::AbstractString) = display_name("cti_levels", level)
 
 struct CorpusStore
     engine::Search.SearchEngine
-    corpus::Union{Nothing,Store.Corpus}         # the documents (RAGWebApps.Store); `nothing`: search by words only
+    corpus::Union{Nothing,Store.Corpus}         # the documents (CorpusStore); `nothing`: search by words only
     encoder::Encoder                 # RAGWebApps
     repos::Vector{String}
     units::Int                     # of the dense project; 0 if unknown
@@ -101,7 +101,7 @@ has_dense(s::CorpusStore) = s.corpus !== nothing
 modes(s::CorpusStore) = has_dense(s) ? MODES : (:bm25,)
 
 """
-Opens the corpus of `corpus` (RAGWebApps.Store, store/build.jl), the index by words of `index_dir` and the database
+Opens the corpus of `corpus` (CorpusStore, store/build.jl), the index by words of `index_dir` and the database
 `database` (store/index.jl), and the corpus records of `data_dir` (the list of repositories). It is opened from the
 main thread: reopening a text project parallelizes inside (`@BATCHES`) and that cannot run from a task. The indexes
 of authors and references are opened here and not in the first query that asks for them. The meta-disciplines (their
