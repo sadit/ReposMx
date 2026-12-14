@@ -2,7 +2,7 @@
 
 julia_version = "1.13.3"
 manifest_format = "2.1"
-project_hash = "44752a7278e44f718e55a085db454e840091c727"
+project_hash = "a68e7fdc74eb20f0845caf316b84989a3d70796e"
 
 [[deps.AbstractTrees]]
 git-tree-sha1 = "2d9c9a55f9c93e8887ad391fbae72f8ef55e1177"
@@ -163,6 +163,15 @@ version = "1.6.1"
     IntervalSets = "8197267c-284f-5f27-9208-e0e47529a953"
     LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
     StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[[deps.CorpusStore]]
+deps = ["Dates", "JSON", "RocksDB", "SHA", "SimilaritySearchEngine", "TOML"]
+git-tree-sha1 = "7f5335fd9c5f669b13aad1fa78b82981ff469d1d"
+repo-rev = "main"
+repo-subdir = "lib/CorpusStore"
+repo-url = "git@github.com:sadit/RAGWebApps.git"
+uuid = "5d3e0af5-979e-4617-a055-af9e909a8143"
+version = "0.1.0"
 
 [[deps.DataAPI]]
 git-tree-sha1 = "abe83f3a2f1b857aac70ef8b269080af17764bbe"
@@ -781,12 +790,12 @@ version = "2.11.3"
     Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 
 [[deps.RAGWebApps]]
-deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "REPL", "RocksDB", "SHA", "SimilaritySearchEngine", "Sockets", "TOML", "pandoc_jll"]
-git-tree-sha1 = "b81ab4e9534d7fef6c919d71a41029d522be0018"
+deps = ["Base64", "Dates", "HTTP", "JSON", "Logging", "Oxygen", "Poppler_jll", "RocksDB", "SHA", "Sockets", "TOML", "WebAccounts", "pandoc_jll"]
+git-tree-sha1 = "d6b20283a33e3aec59eefcac87faa397f9716360"
 repo-rev = "main"
 repo-url = "git@github.com:sadit/RAGWebApps.git"
 uuid = "3e64598b-2bfb-4169-a744-2cbe012878bf"
-version = "0.1.0"
+version = "0.2.0"
 
 [[deps.REPL]]
 deps = ["Base64", "Dates", "FileWatching", "InteractiveUtils", "JuliaSyntaxHighlighting", "Markdown", "Sockets", "StyledStrings", "Unicode"]
@@ -825,7 +834,7 @@ uuid = "b7f9d8a1-4321-4f12-9876-123456789abc"
 version = "0.2.0"
 
 [[deps.ReposMxWeb]]
-deps = ["Dates", "HTTP", "JSON", "Oxygen", "RAGWebApps", "ReposMx", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
+deps = ["CorpusStore", "Dates", "HTTP", "JSON", "Oxygen", "RAGWebApps", "ReposMx", "SimilaritySearchEngine", "TOML", "URIs", "Unicode"]
 path = "."
 uuid = "5d0c8f1e-7a42-4b6e-9c1d-3f2a8e6b9d47"
 version = "0.1.0"
@@ -1097,6 +1106,12 @@ version = "1.11.0"
 [[deps.Unicode]]
 uuid = "4ec0a83e-493e-50e2-b9ac-8f72acf5a8f5"
 version = "1.11.0"
+
+[[deps.WebAccounts]]
+deps = ["Base64", "Dates", "HTTP", "JSON", "REPL", "RocksDB", "SHA", "TOML"]
+path = "../../../.julia/packages/RAGWebApps/qHtHY/lib/WebAccounts"
+uuid = "736fd6ce-be9d-49b1-a930-d7bb493ce602"
+version = "0.1.0"
 
 [[deps.XML2_jll]]
 deps = ["Artifacts", "LazyJLLWrappers", "Libdl", "Libiconv_jll", "Zlib_jll"]
