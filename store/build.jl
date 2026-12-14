@@ -18,6 +18,9 @@
 #
 # Use: julia +1.13.3 --project=<env with ReposMx, RAGWebApps (branch store) and the engine 0.4> -t 16 store/build.jl
 #        build|control|counts|files [--index DIR] [--store DIR] [--cache DIR] [--ollama URL]
+#   --cache: the vector cache of the machine, common to the RAGs (manual/store.qmd, § Open points, 4); by default the
+#   one that the shared server's server.toml names (`[server] vector_cache`, `vector-cache` beside it), found at
+#   ../Portero-Demos/servidor/server.toml or at $RAGWEBAPPS_SERVER.
 
 using ReposMx, RAGWebApps, JSON, TOML, Dates, HTTP, Mmap, LinearAlgebra
 const S = RAGWebApps.Store
@@ -27,6 +30,7 @@ const MODEL = "qwen3-emb-0.6b"
 const PROVIDER = "qwen3-embedding:0.6b-fp16"
 const DIM = 1024
 const COLLECTION = "documentos"
+const SERVER = get(ENV, "RAGWEBAPPS_SERVER", joinpath(dirname(ROOT), "Portero-Demos", "servidor", "server.toml"))
 const QUERIES = ["redes neuronales para clasificar imágenes", "calidad del agua en acuíferos", "violencia de género en universidades",
     "resistencia a antibióticos en bacterias", "migración de jornaleros agrícolas", "síntesis de nanopartículas de plata",
     "historia de la revolución mexicana en Michoacán", "diabetes tipo 2 en adultos mayores", "energía solar fotovoltaica en viviendas",
@@ -179,7 +183,8 @@ function main()
     opt(name, default) = (i = findfirst(==(name), args); i === nothing ? default : (v = args[i+1]; deleteat!(args, i:i+1); v))
     index_dir = opt("--index", ReposMx.Config.DEFAULT_INDEX_DIR)
     store_dir = opt("--store", joinpath(dirname(abspath(index_dir)), "store"))
-    cache_dir = opt("--cache", joinpath(store_dir, "cache"))
+    cache_dir = opt("--cache", nothing)
+    cache_dir === nothing && "build" in args && (cache_dir = RAGWebApps.server_vector_cache(SERVER))
     ollama = opt("--ollama", "http://127.0.0.1:11434")
     length(args) == 1 || error("usage: store/build.jl build|control|counts|files [--index DIR] [--store DIR] [--cache DIR] [--ollama URL]")
     cmd = only(args)
