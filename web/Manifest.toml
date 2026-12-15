@@ -1109,7 +1109,7 @@ version = "1.11.0"
 
 [[deps.WebAccounts]]
 deps = ["Base64", "Dates", "HTTP", "JSON", "REPL", "RocksDB", "SHA", "TOML"]
-path = "../../../.julia/packages/RAGWebApps/qHtHY/lib/WebAccounts"
+path = "../../../.julia/packages/RAGWebApps/1p2tk/lib/WebAccounts"
 uuid = "736fd6ce-be9d-49b1-a930-d7bb493ce602"
 version = "0.1.0"
 
