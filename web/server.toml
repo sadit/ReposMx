@@ -51,3 +51,41 @@ index = "../data/store/index"            # ReposMx's index by words (store/index
 database = "../data/store/rocksdb"       # ReposMx's RocksDB: authors, references, statistics (store/index.jl)
 corpus = "../data/store/corpus"          # the documents (RAGWebApps.Store, store/build.jl), with the meta-disciplines
 show_text = false                        # true: show the text of the parts of the full text (only the record's by default)
+
+# ---------------------------------------------------------------------------------------------------------------
+# What is the accounts tree's, not one system's (RAGWebApps manual/packages.qmd, open point 1; 2026-12-14): one guest is
+# one identity in every system of the tree, and the balance and the day's counters are the tree's. Seeded into the tree
+# at startup (/system/common/limits.json, /system/rates/) only where it lacks them; then the tree is the source (the
+# admin routes and ragwebapps-admin change them without restarting). The rest of the accounts' limits are each rag.toml's.
+[[trees]]
+path = "../data/web/accounts"
+[trees.guests]
+new_per_day = 30                         # new guests a day, in the whole tree
+daily_credits = 300                      # all the guests together, a day (30 new guests × 10)
+per_guest_daily_credits = 10             # each guest, a day (about 10 answers)
+[trees.guest]
+ttl_days = 7                             # a guest that does not come back expires, with what it kept
+[trees.registered]
+monthly_credits = 300                    # a registered user's balance is topped up to this every month (its first visit)
+
+[trees.credits]
+# The rate of the credits, the tree's (RAGWebApps; RAG-Ambiental's PLAN.md 2.38, fourteenth and sixteenth rounds). At startup it
+# becomes the rate in force of the accounts tree (/system/rates/, a new version) when it changed; a change through the admin API
+# stays until this changes. A credit is about one typical answered question (the usage logs' medians, 2026-12-06: some
+# 3,500 tokens read and 270 written).
+token_in = 0.2                           # per thousand tokens the model reads (its API)
+token_out = 0.8                          # per thousand tokens it writes
+core_second = 0.01                       # per second of a processor core: the price of processing (user, 2026-12-07)
+storage = 0.01                           # per MB kept a day (conversations; files, times user_data)
+user_data = 10                           # a user's own files cost this many times: encoding, keeping and scanning them (user, 2026-12-09)
+overhead = 0.05                          # failures and retries, spread over everyone
+
+# Processing is charged by its process cost, not by its time: the seconds of a core of a reference CPU that each
+# operation takes, the same on whatever hardware it runs (a GPU saves time but costs more; what it saves pays for it).
+# Reference: geoint0 (2 Xeon Silver 4216), Ollama 0.40.18 with 4 threads, 2026-12-07 (PROCESO.md).
+[trees.credits.core_seconds]
+search = 0.17                            # scanning a million fragments (exhaustive search, one core)
+
+[trees.credits.core_seconds.encode]            # encoding a thousand tokens, per encoder model (one without it does not start)
+"qwen3-embedding:0.6b-fp16" = 27
+"qwen3-embedding:4b-fp16" = 180

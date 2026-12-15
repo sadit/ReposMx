@@ -62,19 +62,7 @@ creator = "creator"
 year = "year"
 type = "type"
 publisher = "publisher"
-references = "references"
 reference_text = "text"                  # in each item of `references`
-
-[data.dense_hit]
-# What the dense search returns for each part (Dense.search_dense): its fields are the project's.
-section = "seccion"
-text = "texto"
-
-[data.dense_project]
-# The summary build_dense_project leaves in <index>/dense/.
-file = "proyecto.json"
-units = "unidades"
-documents = "fichas"
 
 [data.author]
 # An author profile (Search.search_authors, resolve_consolidated_profile).
@@ -152,6 +140,8 @@ suggestions = 3                          # follow-up questions asked with each a
 # (the simultaneous searches are the process's and the answer queue and answers at once the generator's: server.toml)
 
 [users]
+# How long a guest lives, the guests' day, the monthly credits and the rate are the accounts tree's, not this system's:
+# server.toml's [[trees]] entry of its tree (RAGWebApps manual/packages.qmd, open point 1; 2026-12-14).
 enabled = true                           # the accounts (RAGWebApps, PLAN.md 2.38 of RAG-Ambiental): on since 2026-12-04
 invitations = false                      # registered users, by invitation link (none here: only guests)
 
@@ -160,7 +150,6 @@ invitations = false                      # registered users, by invitation link 
 questions_per_session = 4
 saves_sessions = true
 session_ttl_hours = 48                   # how long a kept conversation lives after its last question
-ttl_days = 2                             # a guest that does not come back expires (with what it kept)
 reading_quota = 6                        # the most fragments the model reads per question (while there are no users, everyone's)
 
 [users.registered]
@@ -170,37 +159,9 @@ saves_sessions = true
 session_ttl_hours = 168                  # 7 days after its last question
 reading_quota = 6                        # the same as a guest's for now
 
-[users.guests]
-# All the guests together, per day: enough for the demo to circulate among colleagues.
-new_per_day = 30
-daily_credits = 300                      # all the guests together, per day (30 new guests × 10)
-per_guest_daily_credits = 10              # each guest, per day (about 10 answers)
-
 [users.shares]
 # A shared link reads a snapshot of the session; it cannot write.
 ttl_days = 7
-
-[credits]
-# The rate of the credits (RAGWebApps; RAG-Ambiental's PLAN.md 2.38, fourteenth and sixteenth rounds). At startup it becomes
-# the rate in force of the accounts tree (/system/rates/, a new version) when it changed; a change through the admin API
-# stays until this changes. A credit is about one typical answered question (the usage logs' medians, 2026-12-06: some
-# 3,500 tokens read and 270 written).
-token_in = 0.2                           # per thousand tokens the model reads (its API)
-token_out = 0.8                          # per thousand tokens it writes
-core_second = 0.01                       # per second of a processor core: the price of processing (user, 2026-12-07)
-storage = 0.01                           # per MB kept a day (conversations; files, times user_data)
-user_data = 10                           # a user's own files cost this many times: encoding, keeping and scanning them (user, 2026-12-09)
-overhead = 0.05                          # failures and retries, spread over everyone
-
-# Processing is charged by its process cost, not by its time: the seconds of a core of a reference CPU that each
-# operation takes, the same on whatever hardware it runs (a GPU saves time but costs more; what it saves pays for it).
-# Reference: geoint0 (2 Xeon Silver 4216), Ollama 0.40.18 with 4 threads, 2026-12-07 (PROCESO.md).
-[credits.core_seconds]
-search = 0.17                            # scanning a million fragments (exhaustive search, one core)
-
-[credits.core_seconds.encode]            # encoding a thousand tokens, per encoder model (one without it does not start)
-"qwen3-embedding:0.6b-fp16" = 27
-"qwen3-embedding:4b-fp16" = 180
 
 # ---------------------------------------------------------------------------------------------------------------
 # The disclaimer at the foot of every page, per UI language (the one [project] lang picks): what this demo is and is
