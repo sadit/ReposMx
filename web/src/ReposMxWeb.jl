@@ -172,9 +172,32 @@ function warm_up(app, base)
     nothing
 end
 
+"What `Store.info` says of the corpus in service (RAGWebApps's `GET /api/admin/store`)."
+store_info(app) = (c = service().store.corpus; c === nothing ? Dict{String,Any}() : Store.info(c))
+
+"""
+    reopen(app) -> Dict
+
+Opens the corpus again, read-only, so that the demo serves what an updater wrote since (RAGWebApps's
+`POST /api/admin/store/reopen`; store/update.sh): the documents added each week (docs/plan-rag-web.md). The index by
+words, the authors, the references and the database stay: they are rebuilt apart, with a restart. The new corpus is
+opened beside the one in service and then put in its place; the old one is closed a minute later, when the searches
+that had taken it are done. Returns the new corpus's `Store.info`.
+"""
+function reopen(app)
+    old = service()
+    old.store.corpus === nothing && error("this demo serves no corpus: nothing to reopen")
+    println("reopening the corpus:")
+    secs = @elapsed store = reopen_store(old.store, system_path("corpus"))
+    app_service!(Service(store, old.generator, old.conversations, old.prefix, old.slots, old.show_text, old.started))
+    println("corpus reopened in ", round(secs; digits=1), " s; version ", store.corpus.meta["version"])
+    Timer(_ -> close_corpus(old.store), 60)
+    return store_info(app)
+end
+
 "What RAGWebApps needs of this app to serve it (server.toml's `app = \"ReposMxWeb\"`)."
 const RAGWEBAPPS_APP = AppDef(; name="ReposMxWeb", dir=dirname(@__DIR__),
                           paths=["repos", "index", "database", "corpus"], options=Dict("show_text" => false),
-                          load_settings=load_settings!, start, routes, warm_up)
+                          load_settings=load_settings!, start, routes, warm_up, store_info, reopen)
 
 end

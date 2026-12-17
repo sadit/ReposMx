@@ -72,7 +72,10 @@ def codifica(textos):
     return out
 
 
+t_wait = time.time()
 while not os.path.exists(f"{BASE}/validacion.jsonl"):
+    if time.time() - t_wait > 600:
+        raise SystemExit("validacion.jsonl did not arrive in 10 minutes: the upload failed")
     time.sleep(5)
 time.sleep(5)
 v = lee(f"{BASE}/validacion.jsonl")

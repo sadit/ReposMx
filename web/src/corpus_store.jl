@@ -123,10 +123,21 @@ function open_store(; data_dir::AbstractString, index_dir::AbstractString, datab
         Search.ensure_docs_refs_loaded!(engine)
     end
     report("  BM25 of documents, authors and references: $(round(secs; digits=1)) s")
+    p = corpus_parts(c; report)
+    CorpusStore(engine, c, encoder, sort!(ReposMx.Storage.list_repo_names(; data_dir)), p.units, p.documents, p.cti, p.disciplines,
+                p.metadisciplines, p.meta_docs, p.doc_metas, p.graph, p.colors, p.centers)
+end
+
+"""
+What the service takes from the corpus `c` (`nothing`: search by words only): the counts of the dense collection, the
+CTI classification from its facets, and the meta-disciplines (their official file, graph and centers, and the
+assignment of each document), which are files of the corpus.
+"""
+function corpus_parts(c::Union{Nothing,Store.Corpus}; report=println)
     units, documents = 0, 0
     cti = Pair{String,Vector{@NamedTuple{name::String, items::Int}}}[]
     if c === nothing
-        report("  no corpus in $(corpus): search by words only")
+        report("  no corpus: search by words only")
     else
         x = Store.info(c)["collections"][DOCUMENTS]
         units, documents = x["rows"] - x["deleted_rows"], x["documents"]
@@ -176,8 +187,24 @@ function open_store(; data_dir::AbstractString, index_dir::AbstractString, datab
         end
         report("  meta-disciplines: $(length(metadisciplines))$(graph === nothing ? "" : ", with graph")")
     end
-    CorpusStore(engine, c, encoder, sort!(ReposMx.Storage.list_repo_names(; data_dir)), units, documents, cti, disciplines,
-                metadisciplines, meta_docs, doc_metas, graph, colors, centers)
+    return (; units, documents, cti, disciplines, metadisciplines, meta_docs, doc_metas, graph, colors, centers)
+end
+
+"""
+    reopen_store(old::CorpusStore, corpus; report=println) -> CorpusStore
+
+The corpus of `corpus` opened again, read-only, with what the service takes from it, beside `old`'s index by words,
+database and encoder, which stay (they are rebuilt apart, with a restart: docs/plan-rag-web.md). The index by words
+takes the documents' metadata from the new corpus from now on; until it is rebuilt, a new document is found by the
+dense search only. `old`'s corpus is left open: [`close_corpus`](@ref) closes it once the searches that use it are done.
+"""
+function reopen_store(old::CorpusStore, corpus::AbstractString; report=println)
+    secs = @elapsed c = Store.open(corpus)
+    report("  corpus $(corpus): version $(c.meta["version"]), $(round(secs; digits=1)) s")
+    p = corpus_parts(c; report)
+    old.engine.document = key -> record_of(c, key)
+    CorpusStore(old.engine, c, old.encoder, old.repos, p.units, p.documents, p.cti, p.disciplines,
+                p.metadisciplines, p.meta_docs, p.doc_metas, p.graph, p.colors, p.centers)
 end
 
 "A file of the app in the corpus, parsed (`Store.read_file`), or `nothing`."
@@ -202,9 +229,11 @@ function record_of(c::Store.Corpus, key::AbstractString)
 end
 
 function close_store(s::CorpusStore)
-    s.corpus === nothing || close(s.corpus)
+    close_corpus(s)
     close(s.engine)
 end
+"Closes only the corpus of `s`: after a reopen, the index by words is the new service's too."
+close_corpus(s::CorpusStore) = (s.corpus === nothing || close(s.corpus); nothing)
 
 # ---------------------------------------------------------------------------------------------------------
 # Documents

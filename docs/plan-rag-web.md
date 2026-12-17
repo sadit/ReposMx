@@ -342,3 +342,43 @@ ni invitaciones (`[users] invitations = false`). Para releer lo guardado, `web/s
 guardado lleva el texto de todas las partes (la API sigue sin el del texto completo). La `admin_key` del archivo de
 secretos abre las rutas `/api/admin/…` (topes sin reiniciar). Encendido ese día.
 
+
+**2026-12-16: la actualización semanal del corpus en servicio** (decidido el 2026-12-15 en RAG-Ambiental, PLAN.md 2.7:
+«el corpus cada semana sin reiniciar, con un `reopen` nuevo en su aplicación, y los índices de palabras, autores y
+referencias aparte, de vez en cuando y con reinicio»). `store/update.sh harvest|pending|encode|acervo`:
+
+- `harvest`: `harvest_all` (incremental; un repositorio que falla conserva su fecha y se pide otra vez la semana
+  siguiente), `download_all_files`, `parse_all_documents` y `build_all_corpus`.
+- `pending` (`store/update.jl pending`): las unidades de los documentos que el acervo aún no tiene, cortadas como la
+  exportación completa (opciones de `data/index/dense/resumen.json`), sin los que no son obra académica en texto; los
+  textos sin vector en la caché común de la máquina van a `data/store/pending/textos/`.
+- `encode`: Colab (`colab/codifica_cli.sh` con `DENSE=data/store/pending`; sesión de pago, con el visto bueno del
+  usuario cada vez) y luego los vectores a la caché (`store/update.jl cache`). El guion de Colab ganó lo aprendido en
+  RAG-Ambiental ese día: el codificador se lanza desprendido del kernel y su bitácora se sigue por HTTP
+  (`colab/colab_detached.sh`), las carpetas se crean antes de subir, toda subida con tres intentos, y el codificador se
+  rinde si no le llega la validación en 10 minutos. Desprendido, Colab puede cerrar la sesión a los 15-30 minutos sin
+  actividad del kernel (2026-11-26): sirve para corridas de minutos, como la semanal; la exportación completa sigue con
+  `colab/orquesta.sh`.
+- `acervo` (`store/update.jl export`): sólo los documentos nuevos como documentos de entrada (los campos y la forma de
+  `store/export.jl`, ahora compartidos en `store/common.jl`), con sus meta-disciplinas por la regla oficial (el centro
+  más cercano a la ficha y el segundo si está a menos del margen), agregadas a la asignación; `store/build.jl files`;
+  el upsert (`scripts/store.jl add … --reopen`, con la `admin_key` de `reposmx`); el top 10 exacto de control otra vez.
+- Un registro que cambió no se actualiza aquí (la cosecha sólo agrega identificadores nuevos; la exportación completa
+  lo recoge). Hasta reconstruir el índice por palabras (`store/index.jl`, con reinicio), un documento nuevo sólo se
+  encuentra con la búsqueda densa.
+- La aplicación gana `store_info` y `reopen` (como RAG-Ambiental y RAG-Legistlan): abre el acervo otra vez, en sólo
+  lectura, con lo que el servicio toma de él (conteos, CTI, meta-disciplinas), y conserva el índice por palabras, la
+  base RocksDB y el codificador; el índice por palabras toma los metadatos de los documentos del acervo nuevo, y el
+  viejo se cierra un minuto después (sólo el acervo, no el índice). Probado en una instancia aparte (8791, sus datos
+  en sólo lectura): reabrir 200 en 22 s (13.8 s en abrir), sin la clave 403, y las búsquedas densa, por palabras y de
+  autores bien antes y después de cerrarse el acervo viejo. Entra en servicio con el siguiente reinicio del servidor.
+- **Primera corrida (2026-12-16 y 17):** la cosecha trajo 2,941 registros nuevos (55 repositorios completos, 31
+  incompletos por errores de red o del servidor de cada uno; conservan su fecha); 397 archivos bajados en 52 min, 367
+  con texto, los registros rehechos en 10 min. Nuevos en el acervo: 2,934 documentos de texto con 4,673 unidades, de
+  ellas 3,805 textos sin vector. Colab (L4, tras 18 intentos con 503 rotando A100, G4 y L4): validación coseno mínimo
+  1.00000, los 3,805 en 2.8 min; 0.43 unidades, con un intento perdido porque la validación con el Ollama local tardó
+  más de 10 minutos (la máquina estaba cargada por otros procesos): ahora se hace antes de abrir la sesión y de 8 en 8.
+  Upsert: 2,934 agregados, nada borrado, sin pedir reabrir (`URL=` vacío) porque el servidor se reinició después para
+  cargar el `reopen`; control del índice contra la exacta 0.993. Respaldos: `data/store/corpus.antes-2026-12-17` y
+  `data/index/dense/metadisciplinas_documentos.antes-2026-12-17.jsonl`. La exportación semanal va a `data/store/update/`
+  (no a `input/`, que es la de la exportación completa).
